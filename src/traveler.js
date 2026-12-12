@@ -1,0 +1,138 @@
+import * as T from 'three';
+import { Sculpt, hash, glow } from './sculpt.js';
+const gold = '#ffcb50',
+  coal = '#292440',
+  ivory = '#ffefca',
+  leather = '#633944';
+const coats = [
+  '#6854da',
+  '#12aaad',
+  '#de506d',
+  '#408fed',
+  '#ffa032',
+  '#9a55bb',
+  '#47996d',
+  '#ee7228',
+];
+const skins = ['#ffcc95', '#995642', '#d98e5b', '#ffe0b6', '#aa6945'];
+const hair = ['#663843', '#283052', '#fff8cf', '#bf5131', '#774cb0'];
+export function traveler(id, role, child) {
+  const player = !id,
+    seed = hash(id + role),
+    coat = player ? '#1b668e' : coats[seed % 8],
+    accent = player ? '#fc4336' : gold;
+  const skin = skins[(seed >>> 5) % skins.length],
+    locks = hair[(seed >>> 11) % hair.length],
+    hat = player ? 0 : 1 + (seed % 7);
+  const root = new T.Group(),
+    body = new Sculpt(),
+    boots = [],
+    arms = [];
+  body.drum(coat, 0, 0.615, 0, 0.394, 0.61, 0.242, 10);
+  body.drum(accent, 0, 0.344, 0, 0.4, 0.07, 0.387, 10);
+  body.drum(leather, 0, 0.58, 0, 0.35, 0.092, 0.325, 10);
+  body.box(gold, 0, 0.585, 0.344, 0.13, 0.12, 0.04);
+  body.box(leather, 0, 0.71, -0.325, 0.55, 0.49, 0.26);
+  body.box('#c76a30', 0, 0.86, -0.385, 0.59, 0.19, 0.25);
+  body.drum(accent, 0, 0.928, 0, 0.44, 0.182, 0.395);
+  body.box(accent, -0.22, 0.81, -0.53, 0.24, 0.155, 0.78, -0.33, 0.27);
+  body.gem(ivory, 0, 0.916, 0.42, 0.083, 0.117);
+  body.orb(locks, 0, 1.36, -0.055, 0.59, 0.57, 0.56, 0, 1);
+  body.orb(skin, 0, 1.32, 0.134, 0.526, 0.481, 0.47, 0, 2);
+  for (const side of [-1, 1]) {
+    body.orb(locks, 0.461 * side, 1.43, 0.233, 0.095, 0.224, 0.163, 0, 1);
+    body.orb(coal, side * 0.185, 1.35, 0.569, 0.051, 0.099, 0.039, 0, 1);
+    body.orb('#ffffff', side * 0.185 + 0.012, 1.394, 0.602, 0.021);
+    body.orb('#f58376', 0.315 * side, 1.238, 0.494, 0.068, 0.037, 0.051);
+    const foot = new Sculpt();
+    foot.drum(coal, 0, -0.04, 0, 0.108, 0.31, 0.122, 8);
+    foot.orb(leather, 0, -0.226, 0.045, 0.15, 0.142, 0.194, 0, 1);
+    boots.push(foot.mesh(root, side * 0.175, 0.357, 0));
+    const arm = new Sculpt();
+    arm.drum(coat, 0, -0.131, 0, 0.133, 0.34, 0.118, 8);
+    arm.drum(accent, 0, -0.254, 0, 0.147, 0.075, 0.15, 8);
+    arm.orb(skin, 0, -0.379, 0, 0.127, 0.142, 0.124, 0, 1);
+    if (side === 1 && [1, 4, 6].includes(hat)) {
+      arm.drum(leather, 0.105, -0.11, 0.15, 0.039, 1.34, 0.039, 6);
+      arm.drum(gold, 0.105, 0.55, 0.15, 0.079, 0.13, 0.143, 6);
+      arm.gem('#60fafa', 0.105, 0.72, 0.15, 0.15, 0.24);
+    }
+    arms.push(arm.mesh(root, side * 0.391, 0.827, 0));
+  }
+  body.orb(locks, -0.135, 1.7, 0.39, 0.247, 0.117, 0.159, 0.31, 1);
+  if (!hat || hat === 1 || hat === 4) {
+    // courier, mage, gardener
+    const brim = hat === 4 ? '#ffbb4d' : coat;
+    body.drum(brim, 0, 1.759, 0.045, hat ? 0.799 : 0.63, 0.097, 0.587, 14);
+    body.drum(brim, 0, 1.94, 0, 0.54, hat === 1 ? 0.58 : 0.371, hat === 1 ? 0.24 : 0.297);
+    body.drum(accent, 0, 1.858, 0, 0.546, 0.134, 0.486);
+    if (hat === 1) body.drum(coat, -0.14, 2.32, 0, 0.28, 0.42, 0, 9, 0, 0, 0.65);
+    else body.box(ivory, -0.457, 2.062, 0.044, 0.117, 0.537, 0.073, 0, 0, 0.523);
+    body.gem(gold, 0, 1.871, 0.54, 0.103, 0.152);
+  } else if (hat === 2 || hat === 5) {
+    // fox or rabbit
+    body.orb(coat, 0, 1.639, -0.11, 0.62, 0.43, 0.57, 0, 1);
+    for (const side of [-1, 1]) {
+      const h = hat === 5 ? 0.68 : 0.394;
+      body.drum(coat, side * 0.374, 1.992, 0, 0.257, h, 0.047, 5, 0, 0, -side * 0.24);
+      body.gem(ivory, side * 0.364, 1.983, 0.157, 0.115, h * 0.43);
+    }
+  } else if (hat === 3) {
+    body.drum(coat, 0, 1.77, 0, 0.606, 0.171, 0.586);
+    body.orb(coat, 0, 1.88, 0, 0.543, 0.323, 0.543, 0, 1);
+    for (const x of [-0.23, 0.23]) {
+      body.drum(leather, x, 1.81, 0.527, 0.197, 0.119, 0.18, 12, Math.PI / 2);
+      body.drum('#63dce9', x, 1.81, 0.605, 0.135, 0.05, 0.14, 12, Math.PI / 2);
+    }
+  } else if (hat === 6) {
+    body.orb('#eb484a', 0, 1.89, 0, 0.747, 0.423, 0.735, 0, 1);
+    for (let i = 0; i < 7; i++)
+      body.orb(ivory, 0.55 * Math.sin(i), 2.094, 0.55 * Math.cos(i), 0.136, 0.104, 0.134);
+  } else {
+    body.drum(gold, 0, 1.83, 0, 0.494, 0.22, 0.54, 10);
+    for (let j = 0; j < 6; j++)
+      body.gem(gold, 0.49 * Math.sin(j * 1.047), 1.96, 0.49 * Math.cos(j * 1.047), 0.144, 0.297);
+  }
+  const trunk = body.mesh(root);
+  const scale = child ? 0.64 : 1;
+  root.scale.setScalar(scale);
+  const shadow = new Sculpt();
+  shadow.drum('#232341', 0, 0, 0, 0.51, 0.009, 0.51, 16);
+  shadow.mesh(root, 0, 0.028, 0, shade);
+  if (player) {
+    const marker = new Sculpt();
+    marker.ring('#fff8bb', 0, 0.051, 0, 0.686, 0.034);
+    marker.mesh(root, 0, 0, 0, glow);
+  }
+  return {
+    root,
+    pose(t, move, state) {
+      const walk = Math.sin(t * 12) * move,
+        work = state === 'busy',
+        sleep = state === 'snoozed';
+      const lift = Math.abs(walk) * 0.082 + Math.sin(t * 3) * 0.024;
+      trunk.position.y = lift;
+      trunk.rotation.z = sleep ? 0.16 : 0.035 * walk;
+      for (let i = 0; i < 2; i++) {
+        const dir = i === 0 ? -1 : 1;
+        boots[i].rotation.x = dir * walk * 0.76;
+        arms[i].position.y = 0.827 + lift;
+        arms[i].rotation.z = dir * 0.17;
+        arms[i].rotation.x = move
+          ? -dir * walk * 0.66
+          : work
+            ? -0.93 + 0.55 * Math.sin(t * 6 + i * 3)
+            : state === 'stalled'
+              ? -2.47
+              : Math.sin(t * 2) * 0.12;
+      }
+    },
+  };
+}
+const shade = new T.MeshBasicMaterial({
+  color: 0xffffff,
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.23,
+  depthWrite: false,
+});
