@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Paths } from '../src/navigation.js';
-import { activity } from '../src/behavior.js';
+import { activity, visitPlayer } from '../src/behavior.js';
 import { beds } from '../src/work.js';
 import { walk } from '../src/crew.js';
 import { plot } from '../src/projects.js';
@@ -30,7 +30,7 @@ function simulation(...crew) {
   function tick(i) {
     for (const m of actors.values()) m.action = activity(m, world, i / 20, 0.05, walk);
   }
-  return { tick, spells, site };
+  return { tick, spells, site, world };
 }
 
 test('a snoozed agent walks to a bed and gets back to work on waking', () => {
@@ -79,6 +79,35 @@ test('a change to sleep breaks a rendezvous without inventing a handoff', () => 
   assert.deepEqual(spells, []);
   assert.equal(lead.action, 'sleep');
   assert.notEqual(courier.action, 'wave');
+});
+
+test('a call finds an awake partner and a second call changes the act', () => {
+  const guest = actor('2', 'idle', -4),
+    sleeper = actor('1', 'snoozed', 1);
+  sleeper.bed = 0;
+  const { world, tick } = simulation(sleeper, guest);
+  world.player = actor('0', 'idle', 0);
+  assert.equal(visitPlayer(world, 0, 'news'), undefined);
+  assert.equal(visitPlayer(world, 0, 'call'), guest);
+  for (let i = 0; i < 35; i++) tick(i);
+  const act = guest.action;
+  assert.equal(act, world.player.job.duet.kind);
+  visitPlayer(world, 2, 'call');
+  assert.notEqual(world.player.job.duet.kind, act);
+});
+
+test('a ready visit ends when the player leaves and does not repeat', () => {
+  const guest = actor('2', 'pending', -3);
+  guest.bringNews = true;
+  const { world, tick } = simulation(guest);
+  world.player = actor('0', 'idle', 0);
+  visitPlayer(world, 0, 'news');
+  for (let i = 0; i < 30; i++) tick(i);
+  assert.equal(guest.action, 'news');
+  world.player.job = null;
+  tick(30);
+  assert.notEqual(guest.action, 'news');
+  assert.equal(visitPlayer(world, 2, 'news'), undefined);
 });
 
 test('a parade fills distinct roles and releases the crew when it ends', () => {

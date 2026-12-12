@@ -141,7 +141,11 @@ export function showAct(m, t, spark) {
     duet.start == null ||
     duet.initiator !== m ||
     peer.job?.duet !== duet ||
-    k === 'dance'
+    k === 'dance' ||
+    k === 'news' ||
+    k === 'juggle' ||
+    k === 'float' ||
+    k === 'tumble'
   )
     return;
   const q = peer.root.position;
@@ -150,7 +154,7 @@ export function showAct(m, t, spark) {
       const f = (1 - cos(u * 4 - j * 0.061)) * 0.5;
       spark(
         x + (q.x - x) * f,
-        y + 1 + sin(PI * f) * 1.72,
+        y + 1 + sin(PI * f) * 1.72 + (q.y - y) * f,
         z + (q.z - z) * f,
         j ? 0.108 - j * 0.01 : 0.237,
         j ? rose : gold,
@@ -163,7 +167,7 @@ export function showAct(m, t, spark) {
       const twist = k === 'relay' ? 0 : 0.41;
       spark(
         x + (q.x - x) * f + twist * sin(a),
-        y + h + sin(f * PI) * 1.48 + twist * cos(a),
+        y + h + sin(f * PI) * 1.48 + twist * cos(a) + (q.y - y) * f,
         z + (q.z - z) * f + twist * sin(a),
         i % 7 === 0 ? 0.14 : 0.073,
         i % 2 ? mint : gold,

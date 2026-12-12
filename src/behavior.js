@@ -31,6 +31,54 @@ function send(m, paths, job, goal) {
 }
 
 // A duet is one appointment, not two agents chasing moving destinations.
+function appointment(initiator, kind, expires, duration) {
+  return { initiator, kind, expires, duration };
+}
+
+export function visitPlayer(world, t, reason) {
+  const { player, actors, paths, season, yaw = 0 } = world;
+  const p = player.root.position;
+  let visitor,
+    best = reason === 'call' ? 24 : 52;
+  for (const m of actors.values()) {
+    if (
+      m.enter > 0 ||
+      m.state === 'snoozed' ||
+      m.state === 'stalled' ||
+      m.job?.parade ||
+      (reason === 'news' && !m.bringNews)
+    )
+      continue;
+    const gap = distance(p, m.root.position);
+    if (gap > best) continue;
+    best = gap;
+    visitor = m;
+  }
+  if (!visitor) return;
+  const m = visitor;
+  m.mind ??= personality(m, season);
+  const kinds = ['dance', 'weave', 'catch', 'float', 'juggle', 'tumble'].filter(
+    (k) => k !== m.mind.lastTrick,
+  );
+  const kind = m.bringNews ? 'news' : m.mind.pick(kinds);
+  m.bringNews = false;
+  m.mind.lastTrick = kind;
+  const date = appointment(m, kind, t + 5 + best * 0.35, kind === 'news' ? 6 : 5.2);
+  const q = m.root.position;
+  const side = (q.x - p.x) * Math.cos(yaw) - (q.z - p.z) * Math.sin(yaw) > 0 ? 1 : -1;
+  const gap = kind === 'news' ? 2.22 : 2.76;
+  const angles = [side * 1.94, -side * 1.94, side * 1.25, -side * 1.25, Math.PI];
+  const options = angles.map((a) => ({
+    x: p.x + gap * Math.sin(a + yaw),
+    z: p.z + gap * Math.cos(a + yaw),
+  }));
+  const goal = options.find((point) => paths.clear(p, point)) || options[0];
+  send(m, paths, { kind, duet: date, peer: player }, goal);
+  player.job = { duet: date, peer: m };
+  player.until = Infinity;
+  return m;
+}
+
 function invite(m, { actors, paths, season, plots }, t) {
   const mind = m.mind;
   if (t < mind.socialAt) return false;
@@ -73,12 +121,12 @@ function invite(m, { actors, paths, season, plots }, t) {
     return false;
   const q = partner.root.position;
   const kind = reports ? 'relay' : mind.pick(['dance', 'catch', 'weave']);
-  const duet = {
+  const duet = appointment(
+    m,
     kind,
-    expires: t + 6 + distance(p, q) * 0.34,
-    initiator: m,
-    duration: reports ? 2.6 : 3.6 + mind.roll() * 2,
-  };
+    t + 6 + distance(p, q) * 0.34,
+    reports ? 2.6 : 3.6 + mind.roll() * 2,
+  );
   const a = Math.atan2(q.x - p.x, q.z - p.z),
     w = reports ? 1.12 : 1.79;
   const x = (p.x + q.x) / 2,
@@ -269,7 +317,7 @@ export function activity(m, world, t, dt, walk) {
     const { duet, peer } = job;
     if (
       peer.job?.duet !== duet ||
-      world.actors.get(peer.agent.id) !== peer ||
+      (peer !== world.player && world.actors.get(peer.agent.id) !== peer) ||
       t > (duet.start == null ? duet.expires : duet.start + duet.duration)
     )
       m.job = null;
@@ -283,7 +331,11 @@ export function activity(m, world, t, dt, walk) {
   const p = m.root.position,
     goal = m.route[0],
     running =
-      m.state === 'busy' || m.job.kind === 'relay' || !!m.cargo || (goal && distance(p, goal) > 9);
+      m.state === 'busy' ||
+      (m.job.peer && m.job.peer === world.player) ||
+      m.job.kind === 'relay' ||
+      !!m.cargo ||
+      (goal && distance(p, goal) > 9);
   const moving = walk(m, goal, dt * m.mind.pace * (running ? 4.8 : 2.15));
   if (!moving && goal) m.route.shift();
   if (moving || m.route.length) return running ? 'run' : 'walk';

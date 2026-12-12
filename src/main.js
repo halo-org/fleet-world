@@ -189,6 +189,10 @@ function guide() {
       'Tap a traveler to talk or follow them. Use Map to find anyone. Watch couriers ferry parcels back to the agent they report to. The journeys illustrate work, not its progress.',
     ],
     [
+      'Call a partner',
+      'Tap your own traveler or press C to invite a nearby agent to perform with you. Walk away to stop. When a nearby agent changes from working to ready, look for a visit with a letter. Tap the visitor to talk.',
+    ],
+    [
       'Make something',
       'Tap the flower, fish or star in Hearthbay to lend a spark. Tap the finished piece when the gold diamond appears to start a parade. These creations are local, not a measure of task progress.',
     ],

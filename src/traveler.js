@@ -129,7 +129,7 @@ export function traveler(id, role, child) {
     marker.ring('#fff8bb', 0, 0.051, 0, 0.686, 0.034);
     marker.mesh(root, 0, 0, 0, glow);
   }
-  let drum, flag;
+  let drum, flag, letter;
   function costume(role, beat) {
     if (role === 'drum' && !drum) {
       const shell = new Sculpt();
@@ -175,6 +175,18 @@ export function traveler(id, role, child) {
   return {
     root,
     pose(t, move, state, action, beat = 0, cargo, role) {
+      if (action === 'news' && !letter) {
+        const envelope = new Sculpt(true);
+        envelope.box('#fff8d1', 0, 0, 0, 0.95, 0.59, 0.105);
+        for (const s of [-1, 1])
+          envelope.box('#eba653', s * 0.206, 0.113, 0.057, 0.49, 0.042, 0.045, 0, 0, s * 0.53);
+        envelope.gem('#ea3f48', 0, 0, 0.109, 0.123);
+        letter = envelope.mesh(figure, 0, 0, 0.67, glow);
+      }
+      if (letter) {
+        letter.visible = action === 'news';
+        letter.position.y = 1.03 + 0.12 * Math.sin(beat * 3);
+      }
       costume(role, beat);
       const rush = action === 'run',
         strike = action === 'forge',
@@ -255,7 +267,7 @@ export function traveler(id, role, child) {
       } else if (action === 'wave' || action === 'alert') {
         arms[1].rotation.z = 2.67 + 0.44 * Math.sin(t * 8);
         arms[1].rotation.x = 0;
-      } else if (['weave', 'deliver', 'relay'].includes(action)) {
+      } else if (['weave', 'deliver', 'relay', 'news'].includes(action)) {
         arms[0].rotation.x = arms[1].rotation.x = -1.78 + 0.42 * Math.cos(t * 5.3);
         figure.rotation.x = 0.12 * Math.sin(t * 5.3);
       }

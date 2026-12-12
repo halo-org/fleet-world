@@ -45,6 +45,13 @@ export function world(canvas, radar, choose, visit) {
     mail = bells(scene, paths, reduced, choose);
   let helpingUntil = 0;
   function interact(name, filter) {
+    if (name === 'call') {
+      if (flight || skyRay.onBoard || overview || ritual || reduced) return;
+      locate(null);
+      route = [];
+      team.call(t);
+      return;
+    }
     if (name === 'parade') {
       locate(null);
       parade.interact(t);
@@ -271,6 +278,10 @@ export function world(canvas, radar, choose, visit) {
         best = d;
       }
     }
+    if (!reduced && !flight && target === player) {
+      const me = project(player.root.position, 1.12);
+      if (Math.hypot(me.x - x, me.y - y) < 26 && best > Math.abs(me.x - x)) return interact('call');
+    }
     if (closest?.agent) return choose(closest.agent.id);
     if (closest) return interact(closest.action || 'roster', closest.filter);
     ray.setFromCamera(new T.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
@@ -344,6 +355,7 @@ export function world(canvas, radar, choose, visit) {
           title: event.leader === player ? 'Send skyward' : 'Lead the parade',
         };
       }
+      if (player.job?.duet.start != null) near = player.job.peer;
     } else if (exploring && !spirits.near && spirits.actors.has(target.agent?.id)) {
       near = { title: 'Glide to Echo Grove', action: 'join', filter: target.agent.id };
     }
@@ -497,7 +509,16 @@ export function world(canvas, radar, choose, visit) {
       }
     }
     move(dt);
-    team.update(t, dt, following ? [] : route, dark);
+    const available =
+      !reduced &&
+      target === player &&
+      !flight &&
+      !skyRay.onBoard &&
+      !overview &&
+      !ritual &&
+      !route.length &&
+      t >= helpingUntil;
+    team.update(t, dt, following ? [] : route, dark, available, orbit.yaw);
     spirits.update(t, dt, player.root.position);
     mail.update(reduced ? 0 : t, dt, player.root.position, overview);
     if (!flight && !skyRay.onBoard && inGrove !== spirits.near) {

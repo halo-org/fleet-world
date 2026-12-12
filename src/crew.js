@@ -4,7 +4,7 @@ import { dispose, hash } from './sculpt.js';
 import { state, labels, title, colors } from './fleet.js';
 import { height } from './valley.js';
 import { magic, beds } from './work.js';
-import { activity } from './behavior.js';
+import { activity, visitPlayer } from './behavior.js';
 import { festivals } from './festival.js';
 
 const pads = [
@@ -119,6 +119,7 @@ export function crew(scene, paths, small, choose, player, plots) {
         if (lead) spell(a.id, lead.root.position, '#70ffed');
       }
       if (s !== m.state) {
+        m.bringNews = !reduced && !a.parent && m.state === 'busy' && s === 'pending';
         if (s === 'snoozed') {
           const occupied = new Set([...actors.values()].map((v) => v.bed));
           const index = beds.findIndex((_, i) => !occupied.has(i));
@@ -148,8 +149,25 @@ export function crew(scene, paths, small, choose, player, plots) {
     }
   }
   const parade = festivals(player, actors);
-  const world = { actors, paths, plots, spell, season: Math.floor(Math.random() * 2 ** 32) };
-  function update(t, dt, route, dark) {
+  const world = {
+    actors,
+    player,
+    paths,
+    plots,
+    spell,
+    season: Math.floor(Math.random() * 2 ** 32),
+  };
+  let wavingUntil = 0;
+  function call(t) {
+    if (reduced || t < wavingUntil) return;
+    wavingUntil = t + 0.86;
+    const visitor = visitPlayer(world, t, 'call');
+    if (visitor) spell(visitor.agent.id, player.root.position, '#87f5ff');
+  }
+  function update(t, dt, route, dark, available, yaw) {
+    world.yaw = yaw;
+    if (!available) player.job = null;
+    if (available && !player.job && actors.size) visitPlayer(world, t, 'news');
     world.dark = dark;
     for (const plot of plots) {
       const prior = plot.launched;
@@ -182,6 +200,17 @@ export function crew(scene, paths, small, choose, player, plots) {
         m.job?.parade ? m.job.kind : null,
       );
     }
+    if (player.job) {
+      const { duet, peer } = player.job;
+      if (actors.get(peer.agent.id) !== peer || peer.job?.duet !== duet) player.job = null;
+      else {
+        const p = player.root.position,
+          q = peer.root.position;
+        player.root.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+        const act = duet.start == null || duet.kind === 'news' ? 'wave' : duet.kind;
+        player.pose(t, 0, null, act, peer.beat);
+      }
+    } else if (available && t < wavingUntil) player.pose(t, 0, null, 'wave');
     particles(actors, reduced ? 0 : t, route, player.root.position, plots);
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i],
@@ -206,6 +235,7 @@ export function crew(scene, paths, small, choose, player, plots) {
     }
   }
   return {
+    call,
     parade,
     actors,
     sync,
