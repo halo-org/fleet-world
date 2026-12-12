@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import http from 'node:http';
 import { Fleet } from '../src/fleet.js';
+import { pastAssignments } from '../src/assignments.js';
 import { Paths } from '../src/navigation.js';
+
+test('older assignments stay scoped to their lead and page backward by position', () => {
+  assert.equal(
+    pastAssignments('7', 'ended:900:23'),
+    '/agents?parent=7&state=ended&direction=backward&limit=24&from=ended%3A900%3A23',
+  );
+});
 import { serve } from '../server.js';
 
 test('tap routes bend around the guild hall and stop at shore', () => {

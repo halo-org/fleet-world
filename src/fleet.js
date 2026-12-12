@@ -208,13 +208,18 @@ export class Fleet {
       for (const a of parents) {
         if (signal.aborted) break;
         try {
+          const prior = [...this.agents.values()].filter(
+            (b) => b.parent?.agent === a.id && b.state !== 'ended',
+          );
           const { found } = await this.scan(`parent=${a.id}&state=live`, signal);
           const live = new Set(found.map((b) => b.id));
-          for (const b of this.agents.values())
-            if (b.parent?.agent === a.id && !live.has(b.id) && b.state !== 'ended') {
-              this.agents.set(b.id, { ...b, state: 'ended' });
-              this.changed();
-            }
+          if (prior.some((b) => !live.has(b.id))) {
+            const { data } = await request(
+              `/agents?parent=${a.id}&state=ended&direction=backward&limit=100`,
+              { signal },
+            );
+            this.apply(data);
+          }
         } catch (e) {
           if (!signal.aborted) this.scoutError?.(e);
         }

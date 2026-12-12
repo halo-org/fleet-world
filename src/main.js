@@ -16,6 +16,7 @@ import {
 } from 'lucide';
 import { world } from './world.js';
 import { Fleet, request, colors, labels, title, state } from './fleet.js';
+import { crewView } from './assignments.js';
 import { chat } from './chat.js';
 import { manage } from './actions.js';
 import { summon } from './summon.js';
@@ -80,8 +81,8 @@ function update() {
   refresh?.();
 }
 fleet.changed = update;
-function card(a) {
-  const b = button(null, () => inspect(a.id), 'item'),
+function card(a, select = inspect) {
+  const b = button(null, () => select(a.id), 'item'),
     name = node('span', (a.parent ? '↳ ' : '') + (a.pinned != null ? '★ ' : '') + title(a)),
     s = state(a),
     badge = node('span', labels[s], 'dot');
@@ -89,14 +90,20 @@ function card(a) {
   name.append(
     node(
       'small',
-      a.role + (a.parent ? ' · ' + (fleet.agents.get(a.parent.agent)?.title || 'Subagent') : ''),
+      a.role +
+        (a.state === 'ended'
+          ? ' · ' +
+            new Date(a.since).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+          : a.parent
+            ? ' · ' + (fleet.agents.get(a.parent.agent)?.title || 'Subagent')
+            : ''),
     ),
   );
   b.append(name, badge);
   return b;
 }
-function roster(key = '') {
-  const signal = open('Agents'),
+function roster(key = '', archive = false) {
+  const signal = open(archive ? 'Past assignments' : 'Find a traveler'),
     search = node('input'),
     list = node('div', null, 'list'),
     filter = node('select');
@@ -107,6 +114,7 @@ function roster(key = '') {
   for (const k of ['busy', 'pending', 'stalled', 'snoozed', 'idle', 'settled'])
     filter.add(new Option(labels[k], k));
   filter.value = key;
+  if (archive) section.append(node('small', 'Choose the agent that assigned the work.'));
   section.append(search, filter, list);
   refresh = () => {
     const candidates =
@@ -120,7 +128,7 @@ function roster(key = '') {
           `${title(a)} ${a.role}`.toLowerCase().includes(search.value.toLowerCase()),
       )
       .sort((a, b) => Number(b.pinned != null) - Number(a.pinned != null) || b.since - a.since);
-    list.replaceChildren(...agents.map(card));
+    list.replaceChildren(...agents.map((a) => card(a, archive ? showCrew : inspect)));
     if (!agents.length) list.append(node('p', 'No agents here yet.', 'muted'));
   };
   search.oninput = refresh;
@@ -144,6 +152,10 @@ function guide() {
     [
       'Command',
       'Tap a traveler to talk or follow them. Use Map to find anyone. Watch couriers ferry parcels back to the agent they report to. The journeys illustrate work, not its progress.',
+    ],
+    [
+      'Echo Grove',
+      'Open Crew in any conversation to see its past assignments. Or visit the lantern tree southwest of Hearthbay and choose a lead. Ended conversations are read-only.',
     ],
     [
       'Travel',
@@ -192,8 +204,15 @@ function signIn() {
   };
   section.append(
     form,
-    button('Explore demo island', () => location.assign('/?demo')),
+    button('Explore demo valley', () => location.assign('/?demo')),
   );
+}
+function showCrew(id) {
+  const lead = fleet.agents.get(id);
+  if (!lead) return;
+  const signal = open('Crew');
+  fleet.selected = id;
+  refresh = crewView({ fleet, lead, signal, section, demo, inspect, card: (a) => card(a), warn });
 }
 function inspect(id) {
   const a = fleet.agents.get(id);
@@ -202,42 +221,16 @@ function inspect(id) {
   fleet.selected = id;
   game?.sync(visible(), id);
   game?.locate(id);
-  const status = node('p'),
-    crew = node('div', null, 'list');
-  const crewButton = iconButton(UsersRound, 'Crew', () => {
-    const groupSignal = open('Crew');
-    section.append(
-      button('‹ ' + title(a), () => inspect(id)),
-      crew,
-    );
-    refresh = () => {
-      const lead = fleet.agents.get(a.parent?.agent),
-        reports = [...fleet.agents.values()].filter((b) => b.parent?.agent === id);
-      crew.replaceChildren();
-      if (lead) crew.append(node('small', 'Reports to'), card(lead));
-      const active = reports.filter((b) => b.state !== 'ended'),
-        ended = reports.filter((b) => b.state === 'ended');
-      if (active.length) crew.append(node('small', 'Direct reports'), ...active.map(card));
-      if (ended.length) crew.append(node('small', 'Past assignments'), ...ended.map(card));
-      if (!reports.length && !lead) crew.append(node('p', 'No delegated work.', 'muted'));
-    };
-    refresh();
-    if (!demo)
-      fleet
-        .scan('parent=' + id, groupSignal)
-        .then(() => {
-          if (!groupSignal.aborted) refresh();
-        })
-        .catch((e) => {
-          if (!groupSignal.aborted) warn(e);
-        });
-  });
+  const status = node('p');
+  const crewButton = iconButton(UsersRound, 'Crew and past assignments', () => showCrew(id));
   const follow = iconButton(Footprints, game?.isFollowing(id) ? 'Unfollow' : 'Follow', () => {
     game?.follow(id);
     dialog.close();
   });
   follow.ariaPressed = String(!!game?.isFollowing(id));
   const commands = node('div', null, 'commands');
+  if (a.state === 'ended')
+    commands.append(iconButton(BookOpen, 'Back to assignments', () => showCrew(a.parent.agent)));
   commands.append(follow, crewButton);
   if (!a.parent)
     commands.append(
@@ -276,7 +269,7 @@ function inspect(id) {
     follow.hidden = !game || !current || current.inbox === 'settled' || current.state === 'ended';
     status.textContent = current
       ? `${current.role} · ${labels[state(current)]}`
-      : 'No longer on the island';
+      : 'No longer available';
     if (current?.until)
       status.textContent +=
         ' · Wakes ' +
@@ -285,7 +278,9 @@ function inspect(id) {
     const count = [...fleet.agents.values()].filter(
       (b) => b.parent?.agent === id && b.state !== 'ended',
     ).length;
-    crewButton.title = crewButton.ariaLabel = count ? `Crew · ${count} direct reports` : 'Crew';
+    crewButton.title = crewButton.ariaLabel = count
+      ? `Crew and past assignments · ${count} direct reports`
+      : 'Crew and past assignments';
     crewButton.classList.toggle('delegated', count > 0);
     const lead = fleet.agents.get(a.parent?.agent);
     if (lead) status.textContent += ' · Reports to ' + title(lead);
@@ -325,6 +320,7 @@ const actions = {
       warn('Fullscreen is unavailable here. Try opening in your browser.');
     }
   },
+  archive: () => roster('', true),
   guide,
   find: () => roster(),
   center: () => game?.home(),
@@ -371,24 +367,41 @@ function sample() {
   $('connection').hidden = false;
   $('connection').onclick = guide;
   fleet.agents.clear();
-  fleet.apply(
-    {
-      agents: ['Taro', 'Juniper', 'Clover', 'Pippin', 'Aster', 'Ember', 'Mint', 'Kite', 'Pip'].map(
-        (name, i) => ({
-          id: String(i + 1),
-          ...(i === 3 ? { until: Date.now() + 3600000 } : {}),
-          role: sampleRoles[i % 7],
-          title: name,
-          version: '1',
-          since: Date.now() - i * 62000,
-          ...(i > 6
-            ? { state: i === 7 ? 'working' : 'idle', parent: { agent: '1' } }
-            : { inbox: ['busy', 'pending', 'busy', 'snoozed', 'pending', 'busy', 'pending'][i] }),
-        }),
-      ),
-    },
-    false,
-  );
+  fleet.apply({
+    agents: ['Taro', 'Juniper', 'Clover', 'Pippin', 'Aster', 'Ember', 'Mint', 'Kite', 'Pip'].map(
+      (name, i) => ({
+        id: String(i + 1),
+        ...(i === 3 ? { until: Date.now() + 3600000 } : {}),
+        role: sampleRoles[i % 7],
+        title: name,
+        version: '1',
+        since: Date.now() - i * 62000,
+        ...(i > 6
+          ? { state: i === 7 ? 'working' : 'idle', parent: { agent: '1' } }
+          : { inbox: ['busy', 'pending', 'busy', 'snoozed', 'pending', 'busy', 'pending'][i] }),
+      }),
+    ),
+  });
+  fleet.apply({
+    agents: ['Lark', 'Elio', 'Briar'].map((name, i) => ({
+      id: String(i + 10),
+      title: name,
+      role: sampleRoles[i + 2],
+      state: 'ended',
+      parent: { agent: i === 2 ? '10' : '1' },
+      version: '1',
+      since: Date.now() - 86400000 * (i + 1),
+    })),
+  });
+  setInterval(() => {
+    for (const a of fleet.agents.values())
+      if (a.inbox === 'snoozed' && a.until <= Date.now())
+        fleet.apply({
+          agents: [
+            { ...a, inbox: 'pending', until: null, version: String(BigInt(a.version) + 1n) },
+          ],
+        });
+  }, 1000);
 }
 window.addEventListener('signin', signIn);
 try {
@@ -425,7 +438,7 @@ else {
             'p',
             'Reconnecting automatically. The demo is separate and never sends real requests.',
           ),
-          button('Explore demo island', () => location.assign('/?demo'), 'gold'),
+          button('Explore demo valley', () => location.assign('/?demo'), 'gold'),
         );
       }
       setTimeout(() => connect(Math.min(delay * 2, 15000)), delay);
@@ -434,6 +447,7 @@ else {
   connect();
   fleet.scoutError = () => {
     if (lifetime.signal.aborted) return;
+    $('connection').hidden = false;
     $('connection').textContent = 'Crew offline';
   };
   if (!demo)

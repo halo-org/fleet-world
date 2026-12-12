@@ -346,7 +346,20 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
     });
   }
   if (demo) render(sandbox(a));
-  else {
+  else if (a.state === 'ended') {
+    connection.textContent = 'Loading messages…';
+    history(a.id, signal)
+      .then((page) => {
+        if (signal.aborted) return;
+        const archive = new Thread();
+        archive.page(page, true);
+        connection.textContent = '';
+        render(archive);
+      })
+      .catch((e) => {
+        if (!signal.aborted) connection.textContent = e.message;
+      });
+  } else {
     connection.textContent = 'Loading conversation…';
     observe(
       a.id,
