@@ -1,7 +1,7 @@
-import { request, write, id } from './fleet.js';
-import { node } from './ui.js';
+import { id, write, request } from './fleet.js';
+import { node, button } from './ui.js';
 
-export function dispatch(role, text) {
+export function dispatch(role, text, agentId = id()) {
   const title = Array.from(
     text
       .toWellFormed()
@@ -16,14 +16,26 @@ export function dispatch(role, text) {
     key: crypto.randomUUID(),
     path: '/agents',
     body: {
-      id: id(),
+      id: agentId,
       role,
       title,
       message: { id: id(), content: [{ type: 'text', text }], mode: 'steer' },
     },
   };
 }
-export async function summon({ signal, section, dialog, demoRoles, fleet, arrive, warn }) {
+export async function summon({ signal, section, dialog, demoRoles, fleet, arrive, warn, game }) {
+  const gate = game?.gate();
+  dialog.classList.add('ritual');
+  document.body.classList.add('casting');
+  signal.addEventListener(
+    'abort',
+    () => {
+      gate?.end();
+      dialog.classList.remove('ritual');
+      document.body.classList.remove('casting');
+    },
+    { once: true },
+  );
   const role = node('select'),
     text = node('textarea'),
     form = node('form'),
@@ -34,23 +46,40 @@ export async function summon({ signal, section, dialog, demoRoles, fleet, arrive
   try {
     op = JSON.parse(sessionStorage.getItem(key));
   } catch {}
+  const agentId = op?.body.id ?? id();
   role.ariaLabel = 'Role';
   text.placeholder = 'What should this agent do?';
   text.ariaLabel = 'First message';
-  text.rows = 4;
+  text.rows = 2;
   text.required = true;
   text.value = op?.body.message.content[0].text ?? sessionStorage.getItem(key + '-draft') ?? '';
   text.oninput = () => sessionStorage.setItem(key + '-draft', text.value);
-  form.append(role, description, text, submit);
+  const cycle = (n) => {
+    role.selectedIndex = (role.selectedIndex + n + role.length) % role.length;
+    role.onchange();
+  };
+  const wheel = node('div', null, 'wheel'),
+    prev = button('‹', () => cycle(-1)),
+    next = button('›', () => cycle(1));
+  prev.ariaLabel = 'Previous role';
+  next.ariaLabel = 'Next role';
+  wheel.append(prev, role, next);
+  form.append(wheel, description, text, submit);
   section.append(form);
   function lock(sending) {
     text.readOnly = role.disabled = !!op || sending;
     submit.disabled = sending;
-    submit.textContent = sending ? 'Summoning…' : op ? 'Retry unconfirmed summon' : 'Summon';
+    prev.disabled = next.disabled = role.disabled || role.length < 2;
+    submit.textContent = sending
+      ? 'Charging…'
+      : op
+        ? 'Retry unconfirmed summon'
+        : '✦  Open the gate';
   }
   lock(true);
   if (op) {
     role.add(new Option(op.body.role, op.body.role));
+    gate?.show(agentId, role.value);
     description.textContent = 'Not confirmed. Retry sends the same request.';
   } else
     try {
@@ -62,8 +91,11 @@ export async function summon({ signal, section, dialog, demoRoles, fleet, arrive
         description.textContent = 'No available roles.';
         return;
       }
-      role.onchange = () =>
-        (description.textContent = roles.find((r) => r.name === role.value)?.description || '');
+      role.onchange = () => {
+        if (signal.aborted) return;
+        gate?.show(agentId, role.value);
+        description.textContent = roles.find((r) => r.name === role.value)?.description || '';
+      };
       role.onchange();
     } catch (e) {
       if (!signal.aborted) warn(e);
@@ -74,7 +106,7 @@ export async function summon({ signal, section, dialog, demoRoles, fleet, arrive
     e.preventDefault();
     if (submit.disabled) return;
     try {
-      op ??= dispatch(role.value, text.value);
+      op ??= dispatch(role.value, text.value, agentId);
       sessionStorage.setItem(key, JSON.stringify(op));
       lock(true);
       if (demoRoles)

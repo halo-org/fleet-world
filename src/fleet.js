@@ -132,8 +132,7 @@ export async function stream(path, after, signal, receive, status = () => {}) {
 export class Fleet {
   agents = new Map();
   removed = new Set();
-  journal = [];
-  apply({ agents = [], removed = [] }, record = true) {
+  apply({ agents = [], removed = [] }) {
     let changed = false;
     for (const a of agents) {
       const prev = this.agents.get(a.id);
@@ -145,7 +144,6 @@ export class Fleet {
         continue;
       this.agents.set(a.id, a);
       changed = true;
-      if (record && (!prev || state(prev) !== state(a))) this.note(a, labels[state(a)]);
     }
     const deleted = [...removed];
     for (const id of deleted) {
@@ -156,11 +154,7 @@ export class Fleet {
     }
     if (changed) this.changed?.();
   }
-  note(a, text) {
-    this.journal.unshift({ id: a.id, title: title(a), text, time: Date.now() });
-    this.journal.length = Math.min(this.journal.length, 80);
-  }
-  async scan(query, signal, record = false) {
+  async scan(query, signal) {
     let next, revision;
     const found = [];
     do {
@@ -175,7 +169,7 @@ export class Fleet {
       next = page.data.next;
       found.push(...page.data.agents);
     } while (next);
-    this.apply({ agents: found }, record);
+    this.apply({ agents: found });
     return { revision, found };
   }
   async follow(signal, status) {
@@ -198,23 +192,27 @@ export class Fleet {
   // Bound simultaneous requests regardless of tree size. Don't hold an SSE socket per character.
   async scout(signal) {
     while (!signal.aborted) {
+      const leads = new Set(
+        [...this.agents.values()]
+          .filter((a) => a.parent && a.state !== 'ended')
+          .map((a) => a.parent.agent),
+      );
       const parents = [...this.agents.values()].filter(
         (a) =>
           a.inbox === 'busy' ||
           a.state === 'working' ||
           a.stalled_descendants ||
           this.selected === a.id ||
-          [...this.agents.values()].some((b) => b.parent?.agent === a.id && b.state !== 'ended'),
+          leads.has(a.id),
       );
       for (const a of parents) {
         if (signal.aborted) break;
         try {
-          const { found } = await this.scan(`parent=${a.id}&state=live`, signal, true);
+          const { found } = await this.scan(`parent=${a.id}&state=live`, signal);
           const live = new Set(found.map((b) => b.id));
           for (const b of this.agents.values())
             if (b.parent?.agent === a.id && !live.has(b.id) && b.state !== 'ended') {
-              this.agents.delete(b.id);
-              this.note(b, 'Ended');
+              this.agents.set(b.id, { ...b, state: 'ended' });
               this.changed();
             }
         } catch (e) {

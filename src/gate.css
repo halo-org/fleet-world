@@ -1,0 +1,171 @@
+#find {
+  display: none;
+  position: absolute;
+  left: var(--edge);
+  bottom: var(--bottom);
+}
+.overview #find {
+  display: block;
+}
+#game .cluster {
+  margin-left: auto;
+}
+.immersive #game .cluster button:not(#fullscreen) {
+  display: none;
+}
+#connection {
+  padding: 5px 9px;
+  margin: 0;
+  min-height: 32px;
+}
+body.casting #game > :not(#scene) {
+  visibility: hidden;
+}
+dialog.ritual {
+  background: linear-gradient(150deg, #1a3150f5, #231b3dfa);
+  border-color: #dfbd76;
+  width: min(404px, 43%);
+  margin: auto max(6vw, var(--edge)) auto auto;
+}
+dialog.ritual::backdrop {
+  background: transparent;
+}
+.ritual .wheel {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.wheel button {
+  font: 700 30px/1 Fraunces;
+  color: var(--gold);
+  padding: 5px;
+  min-width: 46px;
+}
+.wheel select {
+  font: 650 20px Fraunces;
+  color: #fff2cc;
+  text-align: center;
+}
+.ritual small {
+  max-height: 3.5em;
+  overflow: auto;
+  text-align: center;
+}
+.ritual small:empty {
+  display: none;
+}
+.ritual .gold {
+  font: 700 19px Fraunces;
+  min-height: 50px;
+}
+#game nav {
+  left: auto;
+  right: var(--edge);
+  translate: none;
+  bottom: var(--bottom);
+  width: auto;
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  align-items: end;
+  gap: 15px;
+}
+#game #map,
+#game #summon {
+  border-radius: 50%;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  background: #122841e8;
+  border: 2px solid #ffdb8e;
+  box-shadow:
+    0 3px 12px #172b3544,
+    inset 0 -3px #110e2a55;
+  padding: 8px;
+}
+#game #summon {
+  position: relative;
+  background: radial-gradient(#67fff2, #5667d5 46%, #322367 62%);
+  width: 73px;
+  height: 73px;
+  box-shadow:
+    0 0 17px #96ffecd4,
+    inset 0 0 10px #69fefe;
+}
+#summon:before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 3px dotted #ffe796;
+  border-radius: 50%;
+  animation: orbit 13s linear infinite;
+}
+@keyframes orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+#game nav #summon svg {
+  color: white;
+  width: 33px;
+  height: 33px;
+  filter: drop-shadow(0 2px 3px #52208b);
+}
+#game #map svg {
+  width: 25px;
+  height: 25px;
+}
+#game #map:hover,
+#game #summon:hover {
+  filter: brightness(1.2);
+}
+.overview #summon {
+  display: none;
+}
+#near,
+.zone {
+  bottom: var(--bottom);
+  max-width: calc(100vw - 325px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+@media (max-aspect-ratio: 1.24) {
+  dialog.ritual {
+    margin: auto auto var(--bottom);
+    width: min(480px, calc(100% - 2 * var(--edge)));
+    border-radius: 22px;
+    padding-bottom: 0;
+    max-height: 66dvh;
+  }
+  .ritual header {
+    padding: 6px 12px 6px 18px;
+  }
+}
+@media (max-width: 650px) {
+  #near,
+  .zone {
+    bottom: calc(var(--bottom) + 94px);
+    max-width: 60vw;
+  }
+  .overview #map {
+    margin-bottom: 4px;
+  }
+}
+@media (max-height: 555px) {
+  dialog.ritual {
+    margin: auto var(--edge) auto auto;
+    width: 45%;
+    max-height: calc(100dvh - var(--bottom) - var(--top));
+  }
+  .ritual header {
+    padding: 3px 10px;
+  }
+  .ritual section {
+    padding: 10px;
+  }
+  .ritual form {
+    gap: 7px;
+  }
+}

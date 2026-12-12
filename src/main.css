@@ -1,3 +1,4 @@
+@import './gate.css';
 @font-face {
   font-family: Nunito;
   src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2');
@@ -40,8 +41,7 @@ p {
   margin: 0;
 }
 h2,
-h3,
-#brand {
+h3 {
   font-family: Fraunces, serif;
 }
 h2 {
@@ -218,8 +218,7 @@ dialog,
 }
 header,
 nav,
-.cluster,
-#stats {
+.cluster {
   display: flex;
   align-items: center;
 }
@@ -234,17 +233,6 @@ nav,
 header > * {
   pointer-events: auto;
 }
-#brand {
-  text-align: left;
-  line-height: 1;
-  font-size: 21px;
-  font-weight: 700;
-  gap: 10px;
-  padding: 9px 18px 9px 11px;
-}
-#brand img {
-  width: 43px;
-}
 #connection {
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -252,7 +240,6 @@ header > * {
   color: var(--sea);
   margin-top: 5px;
 }
-#stats,
 nav,
 #near {
   position: absolute;
@@ -260,11 +247,9 @@ nav,
   translate: -50% 0;
   white-space: nowrap;
 }
-#stats,
 .cluster {
   padding: 3px;
 }
-#stats button,
 .cluster button,
 nav button:not(.gold),
 #close {
@@ -272,12 +257,10 @@ nav button:not(.gold),
   border: none;
   font-size: 14px;
 }
-#stats button:hover,
 .cluster button:hover,
 nav button:hover,
 #close:hover,
 .tag:hover,
-#brand:hover,
 #near:hover {
   background: #21415b;
 }
@@ -289,13 +272,6 @@ nav button:hover,
 }
 .cluster svg {
   color: var(--gold);
-}
-#stats button {
-  gap: 1px;
-}
-#stats b {
-  margin-left: 6px;
-  color: var(--tone);
 }
 #radar {
   position: absolute;
@@ -445,10 +421,61 @@ section img {
     opacity: 0.5;
   }
 }
+.atlas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.destination {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  display: grid;
+  gap: 0;
+  text-align: center;
+  padding: 7px 12px;
+  border-color: var(--tone);
+  min-width: 112px;
+  line-height: 1.25;
+}
+.destination:hover {
+  background: #1e3951;
+}
+.destination strong {
+  font: 700 17px Fraunces;
+  color: var(--tone);
+}
+.zone {
+  pointer-events: none;
+  position: absolute;
+  bottom: calc(var(--bottom) + 81px);
+  left: 50%;
+  translate: -50%;
+  padding: 7px 16px;
+  font: 650 18px Fraunces;
+  color: var(--gold);
+}
+#game:has(#near:not([hidden])) .zone,
+.overview .zone,
+.overview #near,
+.immersive :is(#tags, #night, #center, #radar, nav, #near, .zone) {
+  display: none;
+}
+.immersive #game header {
+  justify-content: end;
+}
+.overview #map {
+  color: var(--gold);
+}
+.overview #map:after {
+  content: '×';
+  font-size: 21px;
+}
+.overview #map svg {
+  display: none;
+}
 @media (max-width: 960px) {
-  #stats {
-    top: 72px;
-  }
   #radar {
     width: 105px;
   }
@@ -464,14 +491,6 @@ section img {
     --top: max(10px, env(safe-area-inset-top));
     --bottom: max(12px, env(safe-area-inset-bottom));
   }
-  #brand {
-    font-size: 17px;
-    gap: 7px;
-    padding: 8px 10px;
-  }
-  #brand img {
-    width: 32px;
-  }
   #connection {
     font-size: 9px;
     margin-top: 4px;
@@ -481,15 +500,6 @@ section img {
   }
   .cluster button {
     width: 44px;
-  }
-  #stats {
-    top: 59px;
-    padding: 0 4px;
-  }
-  #stats button {
-    font-size: 12px;
-    min-height: 44px;
-    padding: 4px 7px;
   }
   .tag {
     font-size: 12px;
@@ -501,14 +511,27 @@ section img {
   }
   #radar {
     width: 82px;
-    bottom: calc(var(--bottom) + 84px);
+    bottom: var(--bottom);
+  }
+  .destination {
+    min-width: 0;
+    padding: 6px 7px;
+    border-radius: 12px;
+  }
+  .destination strong {
+    font-size: 14px;
+  }
+  .destination small {
+    font-size: 11px;
   }
   #near {
     max-width: 50vw;
     bottom: calc(var(--bottom) + 93px);
   }
   nav {
-    left: var(--edge);
+    left: auto;
+    width: min(226px, calc(100% - 123px));
+    bottom: calc(var(--bottom) + 8px);
     justify-content: space-around;
     padding: 4px;
     gap: 2px;
@@ -540,15 +563,12 @@ section img {
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  #stats {
-    top: 4px;
-  }
   #radar {
     bottom: var(--bottom);
   }
   nav {
     left: auto;
-    width: min(400px, 70vw);
+    width: min(262px, 60vw);
   }
   nav button,
   nav button:not(.gold) {
@@ -561,6 +581,14 @@ section img {
     margin: auto var(--edge) auto auto;
     width: 70vw;
     border-radius: 18px;
+  }
+}
+@media (max-width: 355px) {
+  .destination strong {
+    font-size: 12px;
+  }
+  .destination small {
+    font-size: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

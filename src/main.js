@@ -2,13 +2,13 @@ import './main.css';
 import {
   createElement,
   Map as Atlas,
-  Users,
-  ScrollText,
+  Maximize,
+  Minimize,
+  BookOpen,
   Sparkles,
   Moon,
   Sun,
   Compass,
-  BookOpen,
   X,
 } from 'lucide';
 import { world } from './world.js';
@@ -74,16 +74,6 @@ function update() {
     game?.locate(arrival);
     arrival = null;
   }
-  const stats = [];
-  for (const key of ['busy', 'pending', 'stalled', 'snoozed']) {
-    const count = list.filter((a) => state(a) === key).length;
-    if (!count && ['stalled', 'snoozed'].includes(key)) continue;
-    const b = button(labels[key], () => roster(key), 'dot');
-    b.style.setProperty('--tone', colors[key]);
-    b.append(node('b', count));
-    stats.push(b);
-  }
-  $('stats').replaceChildren(...stats);
   refresh?.();
 }
 fleet.changed = update;
@@ -110,7 +100,7 @@ function roster(key = '') {
   search.type = 'search';
   search.placeholder = 'Find by title or role';
   filter.ariaLabel = 'Agent state';
-  filter.add(new Option('On the island', ''));
+  filter.add(new Option('All travelers', ''));
   for (const k of ['busy', 'pending', 'stalled', 'snoozed', 'idle', 'settled'])
     filter.add(new Option(labels[k], k));
   filter.value = key;
@@ -141,29 +131,6 @@ function roster(key = '') {
   };
   filter.onchange();
 }
-function log() {
-  open('Activity');
-  refresh = () => {
-    const recent = fleet.journal.length
-      ? fleet.journal
-      : visible()
-          .sort((a, b) => b.since - a.since)
-          .map((a) => ({ id: a.id, time: a.since, title: title(a), text: labels[state(a)] }));
-    section.replaceChildren(
-      ...recent.map((entry) => {
-        const b = button(null, () => inspect(entry.id), 'item');
-        b.disabled = !fleet.agents.has(entry.id);
-        b.append(
-          node('span', entry.title),
-          node('small', `${entry.text} · ${new Date(entry.time).toLocaleTimeString()}`),
-        );
-        return b;
-      }),
-    );
-    if (!recent.length) section.append(node('p', 'Summon an agent to start the chronicle.'));
-  };
-  refresh();
-}
 function guide() {
   open('Field guide');
   for (const [name, text] of [
@@ -173,15 +140,16 @@ function guide() {
     ],
     [
       'Command',
-      'Tap a character to inspect it. Working agents practice spells, resting ones wait. Small companions relay sparks back to their parents. The dots on the minimap match the state filters above.',
+      'Tap a traveler to talk. Use Map to find anyone. Watch couriers ferry parcels back to the agent they report to. The journeys illustrate work, not its progress.',
     ],
     [
       'Travel',
-      'Tap the minimap to cross the island. The windmill holds activity, the guild hall lists your agents and the stone gate summons a new one.',
+      'Choose a destination on the map to glide there, or walk across a bridge. Each landmark opens its crew. The gate in Hearthbay summons a new agent.',
     ],
   ])
     section.append(node('h3', name), node('p', text));
   section.append(
+    button('Find an agent', () => roster()),
     button(demo ? 'Connect to Fleet' : 'Sign out', async () => {
       try {
         if (!demo) await request('/session', { method: 'DELETE' });
@@ -195,10 +163,10 @@ function guide() {
 function signIn() {
   lifetime.abort();
   $('connection').textContent = 'Sign in';
-  $('brand').onclick = signIn;
+  $('connection').hidden = false;
+  $('connection').onclick = signIn;
   if (dialog.open && dialog.querySelector('input[type=password]')) return;
   fleet.agents.clear();
-  fleet.journal = [];
   refresh = null;
   update();
   open('Connect to Fleet');
@@ -232,19 +200,24 @@ function inspect(id) {
   game?.sync(visible(), id);
   game?.locate(id);
   const status = node('p'),
-    family = node('div', null, 'list');
-  const familyBtn = button('Family', () => {
-    const groupSignal = open('Family');
+    crew = node('div', null, 'list');
+  const crewButton = button('Crew', () => {
+    const groupSignal = open('Crew');
     section.append(
-      button('Back to ' + title(a), () => inspect(id)),
-      family,
+      button('‹ ' + title(a), () => inspect(id)),
+      crew,
     );
-    refresh = () =>
-      family.replaceChildren(
-        ...[...fleet.agents.values()]
-          .filter((b) => b.id === a.parent?.agent || b.parent?.agent === id)
-          .map(card),
-      );
+    refresh = () => {
+      const lead = fleet.agents.get(a.parent?.agent),
+        reports = [...fleet.agents.values()].filter((b) => b.parent?.agent === id);
+      crew.replaceChildren();
+      if (lead) crew.append(node('small', 'Reports to'), card(lead));
+      const active = reports.filter((b) => b.state !== 'ended'),
+        ended = reports.filter((b) => b.state === 'ended');
+      if (active.length) crew.append(node('small', 'Direct reports'), ...active.map(card));
+      if (ended.length) crew.append(node('small', 'Past assignments'), ...ended.map(card));
+      if (!reports.length && !lead) crew.append(node('p', 'No delegated work.', 'muted'));
+    };
     refresh();
     if (!demo)
       fleet
@@ -261,7 +234,7 @@ function inspect(id) {
       game?.travel(id);
       dialog.close();
     }),
-    familyBtn,
+    crewButton,
   );
   if (!a.parent)
     commands.append(
@@ -288,9 +261,17 @@ function inspect(id) {
     status.textContent = current
       ? `${current.role} · ${labels[state(current)]}`
       : 'No longer on the island';
+    if (current?.until)
+      status.textContent +=
+        ' · Wakes ' +
+        new Date(current.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     if (current) dialog.querySelector('h2').textContent = title(current);
-    const count = [...fleet.agents.values()].filter((b) => b.parent?.agent === id).length;
-    familyBtn.textContent = count ? 'Family · ' + count : 'Family';
+    const count = [...fleet.agents.values()].filter(
+      (b) => b.parent?.agent === id && b.state !== 'ended',
+    ).length;
+    crewButton.textContent = count ? 'Crew · ' + count : 'Crew';
+    const lead = fleet.agents.get(a.parent?.agent);
+    if (lead) status.textContent += ' · Reports to ' + title(lead);
     if (fleet.removed.has(id)) {
       dialog.close();
       sessionStorage.removeItem(`draft/${demo ? 'demo' : 'live'}/${id}`);
@@ -302,7 +283,8 @@ function inspect(id) {
 const actions = {
   summon: () =>
     summon({
-      signal: open('Summon agent'),
+      signal: open('Summoning gate'),
+      game,
       section,
       dialog,
       demoRoles: demo ? sampleRoles : null,
@@ -314,9 +296,19 @@ const actions = {
       },
     }),
   roster,
-  log,
-  help: guide,
-  brand: guide,
+  fullscreen: async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (document.fullscreenEnabled)
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      else document.body.classList.toggle('immersive');
+      syncFull();
+    } catch {
+      warn('Fullscreen is unavailable here. Try opening in your browser.');
+    }
+  },
+  guide,
+  find: () => roster(),
   center: () => game?.home(),
   map: () => game?.map(),
   night: () => {
@@ -325,26 +317,48 @@ const actions = {
 };
 for (const [key, icon] of Object.entries({
   summon: Sparkles,
-  roster: Users,
-  log: ScrollText,
-  help: BookOpen,
+  guide: BookOpen,
+  fullscreen: Maximize,
   center: Compass,
   map: Atlas,
   night: Moon,
   close: X,
 }))
   $(key).prepend(createElement(icon));
-for (const [key, fn] of Object.entries(actions)) $(key).onclick = () => fn();
+function syncFull() {
+  const on = !!document.fullscreenElement || document.body.classList.contains('immersive');
+  const b = $('fullscreen');
+  b.replaceChildren(createElement(on ? Minimize : Maximize));
+  b.ariaPressed = String(on);
+  b.ariaLabel = document.fullscreenEnabled
+    ? on
+      ? 'Exit fullscreen'
+      : 'Enter fullscreen'
+    : on
+      ? 'Show HUD'
+      : 'Hide HUD';
+  b.title = b.ariaLabel;
+}
+document.addEventListener('fullscreenchange', syncFull);
+syncFull();
+window.addEventListener('keydown', (e) => {
+  if (!dialog.open && !e.altKey && !e.metaKey && !e.ctrlKey && !e.repeat && e.code === 'KeyF')
+    actions.fullscreen();
+});
+for (const [key, fn] of Object.entries(actions)) if ($(key)) $(key).onclick = () => fn();
 const sampleRoles = ['Mage', 'Scout', 'Botanist', 'Courier', 'Artificer', 'Scribe', 'Tinker'];
 function sample() {
   demo = true;
-  $('connection').textContent = 'Demo island';
+  $('connection').textContent = 'Demo';
+  $('connection').hidden = false;
+  $('connection').onclick = guide;
   fleet.agents.clear();
   fleet.apply(
     {
       agents: ['Taro', 'Juniper', 'Clover', 'Pippin', 'Aster', 'Ember', 'Mint', 'Kite', 'Pip'].map(
         (name, i) => ({
           id: String(i + 1),
+          ...(i === 3 ? { until: Date.now() + 3600000 } : {}),
           role: sampleRoles[i % 7],
           title: name,
           version: '1',
@@ -360,10 +374,13 @@ function sample() {
 }
 window.addEventListener('signin', signIn);
 try {
-  game = world($('scene'), $('radar'), inspect, (name) => actions[name]());
+  game = world($('scene'), $('radar'), inspect, (name, filter) => actions[name](filter));
 } catch (e) {
   console.error(e);
-  warn('3D unavailable. Use Agents to access your fleet.');
+  $('find').style.display = 'block';
+  $('map').hidden = true;
+  $('radar').hidden = true;
+  warn('3D unavailable. Use Find a traveler to open conversations.');
 }
 const lifetime = new AbortController();
 if (new URLSearchParams(location.search).has('demo')) sample();
@@ -373,12 +390,14 @@ else {
     try {
       await fleet.follow(lifetime.signal, (online) => {
         if (!lifetime.signal.aborted) {
-          $('connection').textContent = online ? 'Live' : 'Reconnecting';
+          $('connection').hidden = online;
+          $('connection').textContent = online ? '' : 'Reconnecting…';
           if (online && dialog.querySelector('h2').textContent === 'Fleet offline') dialog.close();
         }
       });
     } catch (e) {
       if (lifetime.signal.aborted) return;
+      $('connection').hidden = false;
       $('connection').textContent = 'Offline';
       if (delay === 1000 && !fleet.agents.size) {
         open('Fleet offline');

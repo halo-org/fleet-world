@@ -14,26 +14,23 @@
   </head>
   <body>
     <main id="game">
-      <canvas id="scene" aria-label="Fleet island. Tap to walk, drag to orbit."></canvas>
+      <canvas id="scene" aria-label="Open world. Tap to walk, drag to orbit."></canvas>
       <div id="tags"></div>
       <header>
-        <button id="brand" class="glass">
-          <img src="/compass.svg" alt="" /><span
-            >Fleet World<small id="connection">Connecting…</small></span
-          >
-        </button>
-        <div id="stats" class="glass"></div>
+        <button id="connection" class="glass" hidden></button>
         <div class="cluster glass">
-          <button id="night" aria-label="Toggle night"></button
+          <button id="guide" aria-label="Field guide" title="Field guide"></button>
+          <button id="night" aria-label="Toggle night" title="Toggle night"></button
           ><button id="center" aria-label="Return to player"></button
-          ><button id="help" aria-label="Field guide"></button>
+          ><button id="fullscreen" aria-label="Enter fullscreen"></button>
         </div>
       </header>
       <canvas id="radar" class="glass" width="216" height="216" aria-label="Minimap"></canvas>
       <button id="near" class="glass" hidden></button>
-      <nav class="glass">
-        <button id="map">Map</button><button id="roster">Agents</button
-        ><button id="log">Activity</button><button id="summon" class="gold">Summon</button>
+      <button id="find" class="glass">Find a traveler</button>
+      <nav>
+        <button id="map" aria-label="Map" title="Travel map"></button
+        ><button id="summon" title="Summoning gate" aria-label="Summon an agent"></button>
       </nav>
     </main>
     <dialog>

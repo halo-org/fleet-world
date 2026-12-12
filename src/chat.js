@@ -73,7 +73,7 @@ function sandbox(a) {
       output: [
         {
           type: 'text',
-          text: `I’m **${title(a)}**, the ${a.role}. This is a local demo. ${a.parent ? 'My glowing trail leads to my parent.' : 'Try sending me a message or changing my status.'}`,
+          text: `I’m **${title(a)}**, the ${a.role}. This is a local demo. ${a.parent ? 'I carry parcels back to the agent I report to.' : 'Try sending me a message or changing my status.'}`,
         },
       ],
     });
