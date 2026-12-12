@@ -1,7 +1,8 @@
 import './chat.css';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { node, button, row } from './ui.js';
+import { createElement, ArrowUp, Clock3, Square, RotateCw, LoaderCircle, X } from 'lucide';
+import { node, button, iconButton } from './ui.js';
 import { Thread, observe, history, message } from './thread.js';
 import { id, write, state, title } from './fleet.js';
 
@@ -84,7 +85,7 @@ function sandbox(a) {
 export function chat({ a, section, signal, warn, demo, game, fleet }) {
   const base = '/agents/' + a.id,
     key = `draft/${demo ? 'demo' : 'live'}/${a.id}`;
-  const older = button('Earlier events', load),
+  const older = button('Earlier messages', load),
     events = node('div', null, 'history'),
     pane = node('div', null, 'conversation'),
     preview = node('article', null, 'streaming'),
@@ -92,8 +93,8 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
     connection = node('small'),
     composer = node('form'),
     text = node('textarea'),
-    send = node('button', 'Send', 'gold'),
-    queue = button('Queue', () => submit('queue')),
+    send = node('button', null, 'send icon'),
+    queue = iconButton(Clock3, 'Queue for the next turn', () => submit('queue')),
     status = node('small');
   const cached = new Map();
   let log,
@@ -116,10 +117,16 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
       sessionStorage.setItem(key, JSON.stringify({ text: text.value, op }));
     } catch {}
   }
-  text.oninput = save;
+  let stopping = false,
+    interrupt;
+  text.oninput = () => {
+    save();
+    controls();
+  };
   text.placeholder = 'Send a message…';
   text.ariaLabel = 'Message';
-  text.rows = 2;
+  text.rows = 1;
+  queue.ariaKeyShortcuts = 'Alt+Enter';
   text.onkeydown = (e) => {
     if (
       e.key === 'Enter' &&
@@ -131,18 +138,66 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
       submit(e.altKey ? 'queue' : 'steer');
     }
   };
+  function active() {
+    if (demo) return state(fleet.agents.get(a.id) || a) === 'busy';
+    return (
+      log?.activity.turn === 'active' ||
+      [...(log?.tool_calls.values() || [])].some((tool) => !tool.is_async)
+    );
+  }
   function controls() {
+    const working = active(),
+      hasMessage = !!text.value.trim(),
+      stop = working && !hasMessage;
     text.readOnly = !!op;
-    queue.hidden =
-      !!op || !(log?.activity.turn === 'active' || state(fleet.agents.get(a.id) || a) === 'busy');
-    send.textContent = op
-      ? saving
-        ? 'Sending…'
-        : 'Retry ' + op.body.mode
-      : queue.hidden
-        ? 'Send'
-        : 'Steer';
-    send.disabled = queue.disabled = saving;
+    queue.hidden = !!op || !working || !hasMessage;
+    queue.disabled = saving;
+    const label = saving
+      ? 'Sending'
+      : op
+        ? 'Retry ' + op.body.mode
+        : stop
+          ? stopping
+            ? 'Interrupting'
+            : 'Interrupt turn'
+          : working
+            ? 'Steer current turn'
+            : 'Send message';
+    if (send.ariaLabel !== label) {
+      send.ariaLabel = send.title = label;
+      send.replaceChildren(
+        createElement(saving || stopping ? LoaderCircle : op ? RotateCw : stop ? Square : ArrowUp),
+      );
+    }
+    send.classList.toggle('stop', stop);
+    send.disabled =
+      saving ||
+      stopping ||
+      (!hasMessage && !working) ||
+      (stop && !!log?.activity.interrupt_pending);
+  }
+  async function stop() {
+    if (!active() || stopping || saving || log?.activity.interrupt_pending) return;
+    stopping = true;
+    controls();
+    try {
+      if (demo) {
+        const agent = fleet.agents.get(a.id);
+        fleet.apply({
+          agents: [{ ...agent, version: String(BigInt(agent.version) + 1n), inbox: 'pending' }],
+        });
+      } else {
+        interrupt ??= { path: base + '/interrupts', body: { include_async_tool_calls: false } };
+        await write(interrupt);
+      }
+      interrupt = null;
+    } catch (e) {
+      if (e.status < 500) interrupt = null;
+      if (!signal.aborted) warn(e);
+    } finally {
+      stopping = false;
+      controls();
+    }
   }
   async function submit(mode) {
     if (saving || !text.value.trim()) return;
@@ -186,13 +241,14 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
   }
   composer.onsubmit = (e) => {
     e.preventDefault();
-    submit('steer');
+    if (!text.value.trim()) stop();
+    else submit('steer');
   };
   for (const b of [send, queue])
     b.onpointerdown = (e) => {
       if (document.activeElement === text) e.preventDefault();
     };
-  composer.append(text, row(queue, send));
+  composer.append(text, queue, send);
   pane.append(older, events, preview, pending);
   older.hidden = true;
   section.classList.add('chat');
@@ -247,9 +303,9 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
               .map((b) => b.text)
               .join('\n');
           line.append(node('small', `${msg.mode === 'queue' ? 'Queued' : 'Steering'} · ${value}`));
-          if (!a.parent)
+          if (!a.parent && msg.mode === 'queue')
             line.append(
-              button('Remove', async () => {
+              iconButton(X, 'Remove queued message', async () => {
                 try {
                   await write({ path: `${base}/messages/${msg.id}`, method: 'DELETE' });
                 } catch (e) {
@@ -260,6 +316,7 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
           return line;
         }),
       );
+      if (!active()) interrupt = null;
       controls();
     }
     const live =
@@ -272,7 +329,7 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
       ? 'Interrupting…'
       : log.activity.stalled
         ? 'Stalled'
-        : log.activity.turn === 'active'
+        : active() && !live
           ? 'Working…'
           : '';
     if (bottom) pane.scrollTop = pane.scrollHeight;

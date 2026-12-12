@@ -5,6 +5,9 @@ import {
   Maximize,
   Minimize,
   BookOpen,
+  Ellipsis,
+  Footprints,
+  UsersRound,
   Sparkles,
   Moon,
   Sun,
@@ -16,7 +19,7 @@ import { Fleet, request, colors, labels, title, state } from './fleet.js';
 import { chat } from './chat.js';
 import { manage } from './actions.js';
 import { summon } from './summon.js';
-import { node, button, row } from './ui.js';
+import { node, button, iconButton } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector('dialog'),
@@ -140,7 +143,7 @@ function guide() {
     ],
     [
       'Command',
-      'Tap a traveler to talk. Use Map to find anyone. Watch couriers ferry parcels back to the agent they report to. The journeys illustrate work, not its progress.',
+      'Tap a traveler to talk or follow them. Use Map to find anyone. Watch couriers ferry parcels back to the agent they report to. The journeys illustrate work, not its progress.',
     ],
     [
       'Travel',
@@ -201,7 +204,7 @@ function inspect(id) {
   game?.locate(id);
   const status = node('p'),
     crew = node('div', null, 'list');
-  const crewButton = button('Crew', () => {
+  const crewButton = iconButton(UsersRound, 'Crew', () => {
     const groupSignal = open('Crew');
     section.append(
       button('‹ ' + title(a), () => inspect(id)),
@@ -229,16 +232,16 @@ function inspect(id) {
           if (!groupSignal.aborted) warn(e);
         });
   });
-  const commands = row(
-    button('Visit', () => {
-      game?.travel(id);
-      dialog.close();
-    }),
-    crewButton,
-  );
+  const follow = iconButton(Footprints, game?.isFollowing(id) ? 'Unfollow' : 'Follow', () => {
+    game?.follow(id);
+    dialog.close();
+  });
+  follow.ariaPressed = String(!!game?.isFollowing(id));
+  const commands = node('div', null, 'commands');
+  commands.append(follow, crewButton);
   if (!a.parent)
     commands.append(
-      button('Actions', () => {
+      iconButton(Ellipsis, 'Actions', () => {
         const current = fleet.agents.get(id);
         if (current)
           manage({
@@ -255,9 +258,22 @@ function inspect(id) {
           });
       }),
     );
-  section.append(status, commands);
+  const heading = dialog.querySelector('h2'),
+    caption = node('div', null, 'caption');
+  heading.before(caption);
+  caption.append(heading, status);
+  $('close').before(commands);
+  signal.addEventListener(
+    'abort',
+    () => {
+      caption.replaceWith(heading);
+      commands.remove();
+    },
+    { once: true },
+  );
   refresh = () => {
     const current = fleet.agents.get(id);
+    follow.hidden = !game || !current || current.inbox === 'settled' || current.state === 'ended';
     status.textContent = current
       ? `${current.role} · ${labels[state(current)]}`
       : 'No longer on the island';
@@ -269,9 +285,11 @@ function inspect(id) {
     const count = [...fleet.agents.values()].filter(
       (b) => b.parent?.agent === id && b.state !== 'ended',
     ).length;
-    crewButton.textContent = count ? 'Crew · ' + count : 'Crew';
+    crewButton.title = crewButton.ariaLabel = count ? `Crew · ${count} direct reports` : 'Crew';
+    crewButton.classList.toggle('delegated', count > 0);
     const lead = fleet.agents.get(a.parent?.agent);
     if (lead) status.textContent += ' · Reports to ' + title(lead);
+    status.title = status.textContent;
     if (fleet.removed.has(id)) {
       dialog.close();
       sessionStorage.removeItem(`draft/${demo ? 'demo' : 'live'}/${id}`);

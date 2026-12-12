@@ -1,3 +1,10 @@
+import { createElement } from 'lucide';
+export function iconButton(icon, name, onClick) {
+  const b = button(null, onClick, 'icon');
+  b.title = b.ariaLabel = name;
+  b.append(createElement(icon));
+  return b;
+}
 export function node(tag, text, cls) {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
