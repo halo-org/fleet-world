@@ -77,7 +77,6 @@ export function crew(scene, paths, small, choose, player) {
     }
     for (const [id, m] of actors)
       if (!cast.has(id)) {
-        if (m.agent.parent) spell(m.agent.parent.agent, m.root.position, '#ffe577');
         m.tag.remove();
         dispose(m.root);
         actors.delete(id);

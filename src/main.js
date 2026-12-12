@@ -71,9 +71,9 @@ let game,
 function visible() {
   return [...fleet.agents.values()].filter((a) => a.state !== 'ended' && a.inbox !== 'settled');
 }
-let memoryScan, memoryLead;
+let memoryScan, memoryLead, memoryGuest;
 function updateMemories(reset = false) {
-  const visible = memories(fleet.agents, memoryLead);
+  const visible = memories(fleet.agents, memoryLead, memoryGuest);
   game?.showMemories(visible, reset);
   $('turn').hidden = visible.length <= 4 || !memoryScan;
 }
@@ -81,13 +81,15 @@ function leaveGrove() {
   memoryScan?.abort();
   memoryScan = null;
   memoryLead = null;
+  memoryGuest = null;
   $('turn').hidden = true;
   updateMemories(true);
 }
-async function remember(lead) {
+async function remember(lead, guest) {
   memoryScan?.abort();
   memoryScan = new AbortController();
   memoryLead = lead;
+  memoryGuest = guest;
   const { signal } = memoryScan;
   updateMemories(true);
   if (!demo)
@@ -97,15 +99,15 @@ async function remember(lead) {
       if (!signal.aborted) warn(e);
     }
 }
-function meet(lead) {
+function meet(lead, guest) {
   if (dialog.open) dialog.close();
   game?.meet();
-  remember(lead);
+  remember(lead, guest);
 }
 function update() {
   const list = visible();
   updateMemories();
-  game?.sync(list, arrival ?? fleet.selected);
+  game?.sync(list, fleet.agents, arrival ?? fleet.selected);
   if (arrival && fleet.agents.has(arrival)) {
     game?.summon(arrival);
     game?.locate(arrival);
@@ -272,7 +274,7 @@ function inspect(id) {
   if (!a) return;
   const signal = open(title(a));
   fleet.selected = id;
-  game?.sync(visible(), id);
+  game?.sync(visible(), fleet.agents, id);
   game?.locate(id);
   const status = node('p');
   const crewButton = iconButton(UsersRound, 'Crew and past assignments', () => showCrew(id));
@@ -375,6 +377,7 @@ const actions = {
   },
   archive: () => roster('', true),
   meet,
+  join: (id) => meet(fleet.agents.get(id)?.parent?.agent, id),
   recall: () => {
     if (!memoryScan) remember();
   },

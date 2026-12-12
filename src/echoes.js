@@ -5,9 +5,12 @@ import { traveler } from './traveler.js';
 import { portrait, dispose, Sculpt, glow } from './sculpt.js';
 import { grove } from './grove.js';
 
-export function memories(agents, lead) {
-  const past = [...agents.values()].filter((a) => a.state === 'ended' || a.inbox === 'settled');
-  return past.filter((a) => !lead || a.parent?.agent === lead).sort((a, b) => b.since - a.since);
+const pastAgent = (a) => a?.state === 'ended' || a?.inbox === 'settled';
+export function memories(agents, lead, guest) {
+  const past = [...agents.values()].filter(pastAgent);
+  return past
+    .filter((a) => !lead || a.parent?.agent === lead)
+    .sort((a, b) => Number(b.id === guest) - Number(a.id === guest) || b.since - a.since);
 }
 
 // Each visit starts with the most recent crews, not a sweep over every root.
@@ -30,7 +33,8 @@ export async function recall(fleet, lead, signal) {
   }
 }
 
-export function echoes(scene, choose, reduced) {
+export function echoes(scene, choose, reduced, team) {
+  const departing = new Map();
   const actors = new Map(),
     tags = document.getElementById('tags');
   const spirit = portrait.clone();
@@ -52,7 +56,9 @@ export function echoes(scene, choose, reduced) {
     start = 0,
     near = false;
   function bind() {
-    const cast = near ? past.slice(start, start + size) : [];
+    const cast = near
+      ? past.slice(start, start + size)
+      : Array.from(departing.values(), (v) => v.agent);
     for (const [id, m] of actors) {
       if (!cast.some((a) => a.id === id)) {
         dispose(m.root);
@@ -87,14 +93,66 @@ export function echoes(scene, choose, reduced) {
       m.tag.title = m.tag.ariaLabel;
     });
   }
-  function update(time, p) {
+  function depart(records) {
+    if (near || reduced) return;
+    for (const [id, v] of departing) {
+      v.agent = records.get(id);
+      if (!pastAgent(v.agent)) departing.delete(id);
+    }
+    for (const [id, m] of team.actors) {
+      if (departing.size >= size) break;
+      const agent = records.get(id);
+      if (!pastAgent(agent) || departing.has(id)) continue;
+      const from = m.root.position.clone(),
+        lead = team.actors.get(agent.parent?.agent);
+      departing.set(id, { agent, from, lead, elapsed: 0 });
+    }
+    bind();
+  }
+  const tree = new T.Vector3(grove.x, 4.1, grove.z);
+  function returnHome(m, v, t, dt) {
+    v.elapsed += dt;
+    const p = m.root.position;
+    if (v.lead) {
+      const lead = v.lead.root.position;
+      const u = Math.min(1, v.elapsed / 1.85);
+      p.lerpVectors(v.from, lead, u * 0.91);
+      p.y += 0.5 * u + 2 * Math.sin(u * Math.PI);
+      m.root.rotation.y = Math.atan2(lead.x - p.x, lead.z - p.z);
+      m.pose(t, 1, 'busy', 'run');
+      if (u === 1) {
+        team.spell(v.lead.agent.id, p, '#ffe577');
+        v.from.copy(p);
+        v.elapsed = 0;
+        v.lead = null;
+      }
+      return;
+    }
+    const u = Math.min(1, v.elapsed / 8);
+    p.lerpVectors(v.from, tree, u * u * (3 - 2 * u));
+    p.y += Math.sin(u * Math.PI) * 4.8;
+    m.root.rotation.y = Math.atan2(tree.x - p.x, tree.z - p.z);
+    m.root.scale.setScalar((m.agent.parent ? 0.64 : 1) * Math.min(1, 6 * (1 - u)));
+    m.pose(t, 0.2, 'idle', 'ride');
+    if (u === 1) {
+      departing.delete(m.agent.id);
+      bind();
+    }
+  }
+  function update(time, dt, p) {
     const close = Math.hypot(p.x - grove.x, p.z - grove.z) < 22;
     if (close !== near) {
       near = close;
+      departing.clear();
       bind();
     }
     const t = reduced ? 0 : time;
     for (const m of actors.values()) {
+      if (!near) {
+        returnHome(m, departing.get(m.agent.id), t, dt);
+        continue;
+      }
+      m.root.scale.setScalar(m.agent.parent ? 0.64 : 1);
       const i = m.index,
         phase = i * 1.29 + t * 0.28;
       const a = (i - (actors.size - 1) / 2) * 0.58 + Math.sin(phase) * 0.15;
@@ -111,10 +169,11 @@ export function echoes(scene, choose, reduced) {
   return {
     actors,
     update,
+    depart,
     sync(list, reset) {
       past = list;
       if (reset || start >= past.length) start = 0;
-      bind();
+      if (near) bind();
     },
     next() {
       start = start + size >= past.length ? 0 : start + size;

@@ -87,7 +87,7 @@ export function world(canvas, radar, choose, visit) {
     ray = new T.Raycaster(),
     ground = new T.Plane(new T.Vector3(0, 1, 0), 0),
     v = new T.Vector3();
-  const spirits = echoes(scene, choose, reduced);
+  const spirits = echoes(scene, choose, reduced, team);
   function travelers() {
     return [...actors.values(), ...spirits.actors.values(), ...mail.callers.values()];
   }
@@ -277,7 +277,8 @@ export function world(canvas, radar, choose, visit) {
       );
       return;
     }
-    if (!overview && !flight && !following)
+    const exploring = !overview && !flight && !following;
+    if (exploring && target === player) {
       for (const m of [...travelers(), ...sights]) {
         const d = distance(m.root?.position || m, p);
         if (d < nearest) {
@@ -285,10 +286,11 @@ export function world(canvas, radar, choose, visit) {
           near = m;
         }
       }
-    if (!near && !overview && !flight && !following)
-      near = mail.posts.find((o) => distance(p, o) < 9.6);
-    if (skyRay.visible && !following && distance(p, skyRay.hitch) < 4.55 && nearest > 1.45)
-      near = skyRay.hitch;
+      if (!near) near = mail.posts.find((o) => distance(p, o) < 9.6);
+      if (skyRay.visible && distance(p, skyRay.hitch) < 4.55 && nearest > 1.45) near = skyRay.hitch;
+    } else if (exploring && !spirits.near && spirits.actors.has(target.agent?.id)) {
+      near = { title: 'Glide to Echo Grove', action: 'join', filter: target.agent.id };
+    }
     if (keyboard) route = [];
     keyboard = false;
     input.update(near);
@@ -435,7 +437,7 @@ export function world(canvas, radar, choose, visit) {
     }
     move(dt);
     team.update(t, dt, following ? [] : route);
-    spirits.update(t, player.root.position);
+    spirits.update(t, dt, player.root.position);
     mail.update(reduced ? 0 : t, dt, player.root.position, overview);
     if (!flight && !skyRay.onBoard && inGrove !== spirits.near) {
       inGrove = spirits.near;
@@ -465,13 +467,15 @@ export function world(canvas, radar, choose, visit) {
   }
   requestAnimationFrame(frame);
   return {
-    sync(list, priority) {
+    sync(list, records, priority) {
+      spirits.depart(records);
       team.sync(list, priority ?? following?.agent.id);
       chart.sync(list);
       mail.sync(list);
       if (!target.root.parent) {
+        const echo = spirits.actors.get(target.agent?.id);
         endFollow();
-        target = player;
+        target = echo || player;
       }
       if (following) stop.querySelector('span').textContent = 'Following ' + title(following.agent);
     },
@@ -497,9 +501,7 @@ export function world(canvas, radar, choose, visit) {
       routeAt = 0;
     },
     summon: team.emerge,
-    showMemories(list, reset = false) {
-      spirits.sync(list, reset);
-    },
+    showMemories: spirits.sync,
     nextMemories() {
       locate(null);
       spirits.next();

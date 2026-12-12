@@ -10,9 +10,10 @@ test('the grove recalls ended crew and settled leads without duplicating live ag
   const other = { ...report, id: '3', state: 'idle' };
   fleet.apply({ agents: [root, report, other] });
   assert.deepEqual(memories(fleet.agents), [report, root]);
+  assert.deepEqual(memories(fleet.agents, undefined, root.id), [root, report]);
   assert.deepEqual(memories(fleet.agents, root.id), [report]);
   fleet.apply({ agents: [{ ...root, inbox: 'pending', version: '5' }] });
-  assert.deepEqual(memories(fleet.agents), [report]);
+  assert.deepEqual(memories(fleet.agents, undefined, root.id), [report]);
   fleet.apply({ removed: ['1'] });
   assert.deepEqual(memories(fleet.agents), []);
 });
