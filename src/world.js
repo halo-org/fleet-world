@@ -8,6 +8,7 @@ import { valley, height as elevation, groundHit } from './valley.js';
 import { workshops } from './work.js';
 import { grove, memoryTree } from './grove.js';
 import { radius, ranges, blend } from './ranges.js';
+import { skyway } from './skyway.js';
 import { monuments } from './monuments.js';
 import { atlas } from './atlas.js';
 import { controls, glider } from './controls.js';
@@ -33,7 +34,29 @@ export function world(canvas, radar, choose, visit) {
     wilds = valley(scene, paths, small),
     sites = monuments(scene, paths),
     stations = workshops(scene, paths);
-  const tree = memoryTree(scene, paths);
+  const tree = memoryTree(scene, paths),
+    skyRay = skyway(scene, reduced);
+  function interact(name, filter) {
+    if (name === 'ride') {
+      if (skyRay.onBoard) {
+        land();
+        return;
+      }
+      if (!skyRay.visible || flight) return;
+      locate(null);
+      route = [];
+      input.reset();
+      skyRay.board();
+      return;
+    }
+    visit(name, filter);
+  }
+  function land() {
+    const p = player.root.position;
+    fly({ x: p.x, z: p.z + 2 });
+    flight.lift = 1.7;
+    flight.duration = reduced ? 0.01 : 1.4;
+  }
   const sights = [...places, grove, ...realms.slice(1).map((r) => r.landmark)];
   renderer.shadowMap.needsUpdate = true;
   const player = traveler('', '', false),
@@ -63,7 +86,7 @@ export function world(canvas, radar, choose, visit) {
     return [...actors.values(), ...spirits.actors.values()];
   }
   const chart = atlas(radar, fly, () => visit('meet')),
-    input = controls(canvas, radar, { tap, walk: steer, visit, choose, fly, map });
+    input = controls(canvas, radar, { tap, walk: steer, visit: interact, choose, fly, map });
   let ritual = false,
     guest,
     halo;
@@ -138,11 +161,13 @@ export function world(canvas, radar, choose, visit) {
   }
   stop.onclick = endFollow;
   function locate(id) {
+    if (skyRay.onBoard && id) land();
     if (following?.agent.id !== id) endFollow();
     target = actors.get(id) || spirits.actors.get(id) || player;
     map(false);
   }
   function fly(to) {
+    skyRay.release();
     if (to !== grove) visit('leaveGrove');
     const p = player.root.position;
     input.reset();
@@ -179,6 +204,11 @@ export function world(canvas, radar, choose, visit) {
       else map(false);
       return;
     }
+    if (skyRay.onBoard) return land();
+    if (skyRay.visible) {
+      const perch = project(skyRay.hitch, 1.5);
+      if (perch.depth < 1 && Math.hypot(perch.x - x, perch.y - y) < 36) return interact('ride');
+    }
     let best = Infinity,
       closest;
     for (const m of [...travelers(), ...sights]) {
@@ -203,7 +233,7 @@ export function world(canvas, radar, choose, visit) {
     route = paths.route(player.root.position, { x, z });
   }
   function steer(a) {
-    if (flight) return;
+    if (flight || skyRay.onBoard) return;
     const p = player.root.position;
     let x = p.x + 0.44 * Math.sin(a),
       z = p.z + 0.44 * Math.cos(a);
@@ -224,6 +254,18 @@ export function world(canvas, radar, choose, visit) {
     let near,
       nearest = 3.25;
     const p = player.root.position;
+    skyRay.update(reduced ? 0 : t, overview || ritual ? 0 : dt, p, ritual || overview || !!flight);
+    if (skyRay.onBoard) {
+      player.root.rotation.y = skyRay.yaw;
+      player.pose(reduced ? 0 : t, 0, null, 'ride');
+      wing.visible = waypoint.visible = false;
+      input.update(
+        overview
+          ? null
+          : { title: skyRay.landing ? 'Land · ' + skyRay.landing : 'Land here', action: 'ride' },
+      );
+      return;
+    }
     if (!overview && !flight && !following)
       for (const m of [...travelers(), ...sights]) {
         const d = distance(m.root?.position || m, p);
@@ -232,6 +274,8 @@ export function world(canvas, radar, choose, visit) {
           near = m;
         }
       }
+    if (skyRay.visible && !following && distance(p, skyRay.hitch) < 4.55 && nearest > 1.45)
+      near = skyRay.hitch;
     if (keyboard) route = [];
     keyboard = false;
     input.update(near);
@@ -240,7 +284,7 @@ export function world(canvas, radar, choose, visit) {
       const f = flight,
         u = (f.progress = Math.min(1, f.progress + (reduced ? 1 : dt / f.duration)));
       p.lerpVectors(f.from, f.goal, u * u * (3 - 2 * u));
-      p.y += f.lift * Math.sin(Math.PI * u);
+      p.y = Math.max(elevation(p.x, p.z), p.y) + f.lift * Math.sin(Math.PI * u);
       wing.rotation.z = 0.19 * Math.sin(Math.PI * 2 * u);
       if (u >= 1) {
         flight = null;
@@ -279,8 +323,9 @@ export function world(canvas, radar, choose, visit) {
         chart.span / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, camera.aspect));
       camera.position.set(0, d, 0.1);
     }
-    scene.fog.near = overview ? camera.position.y + 120 : 37;
-    scene.fog.far = overview ? camera.position.y + 160 : 104;
+    const airborne = !!flight || skyRay.onBoard;
+    scene.fog.near = overview ? camera.position.y + 120 : airborne ? 60 : 37;
+    scene.fog.far = overview ? camera.position.y + 160 : airborne ? 148 : 104;
     if (ritual) {
       const portrait = camera.aspect < 1.24;
       camera.position.set(0, portrait ? 2.12 : 2.45, portrait ? 5.4 : 4.67);
@@ -298,19 +343,30 @@ export function world(canvas, radar, choose, visit) {
     } else {
       focus.lerp(target.root.position, reduced ? 1 : 1 - Math.exp(-dt * 7));
       const vista = blend(Math.hypot(focus.x, focus.z), 48, 83);
-      const a = flight ? 0.78 : orbit.pitch - vista * 0.025,
-        d = flight ? 31 : orbit.zoom * ((camera.aspect < 0.85 ? 22 : 19) + vista * 5);
+      const riding = skyRay.onBoard;
+      const a = riding ? orbit.pitch + 0.06 : flight ? 0.78 : orbit.pitch - vista * 0.025,
+        d = riding
+          ? orbit.zoom * (camera.aspect < 0.85 ? 37 : 20)
+          : flight
+            ? 31
+            : orbit.zoom * ((camera.aspect < 0.85 ? 22 : 19) + vista * 5);
+      const bearing = orbit.yaw + (riding ? skyRay.yaw + Math.PI : 0);
       camera.position
-        .set(Math.sin(orbit.yaw) * Math.cos(a), Math.sin(a), Math.cos(orbit.yaw) * Math.cos(a))
+        .set(Math.sin(bearing) * Math.cos(a), Math.sin(a), Math.cos(bearing) * Math.cos(a))
         .multiplyScalar(d)
         .add(focus);
       camera.position.y = Math.max(
         camera.position.y,
         elevation(camera.position.x, camera.position.z) + 2.2,
       );
-      camera.lookAt(focus.x, focus.y + (flight ? 0 : d * (0.059 + vista * 0.11)), focus.z);
+      camera.lookAt(
+        focus.x,
+        focus.y + (riding ? d * 0.154 : flight ? 0 : d * (0.059 + vista * 0.11)),
+        focus.z,
+      );
     }
-    sightDepth.value = ritual || overview || flight ? 0 : camera.position.distanceTo(focus);
+    sightDepth.value =
+      ritual || overview || flight || skyRay.onBoard ? 0 : camera.position.distanceTo(focus);
     camera.updateMatrixWorld();
     const taken = [];
     highlight.visible = false;
@@ -326,6 +382,7 @@ export function world(canvas, radar, choose, visit) {
       const hide =
         ritual ||
         overview ||
+        skyRay.onBoard ||
         depth > 1 ||
         distance(p, focus) > 24 ||
         x < (small ? 49 : 65) ||
@@ -361,14 +418,20 @@ export function world(canvas, radar, choose, visit) {
     move(dt);
     team.update(t, dt, following ? [] : route);
     spirits.update(t, player.root.position);
-    if (!flight && inGrove !== spirits.near) {
+    if (!flight && !skyRay.onBoard && inGrove !== spirits.near) {
       inGrove = spirits.near;
       visit(inGrove ? 'recall' : 'leaveGrove');
     }
     if (!target.root.parent) target = player;
     aim(dt);
     if (t - lastMap > 0.12 || radar.hidden !== overview) {
-      chart.draw(actors, player.root.position, orbit.yaw, overview, project);
+      chart.draw(
+        actors,
+        player.root.position,
+        orbit.yaw + (skyRay.onBoard ? skyRay.yaw + Math.PI : 0),
+        overview,
+        project,
+      );
       lastMap = t;
     }
     const time = reduced ? 0 : t;
@@ -378,7 +441,7 @@ export function world(canvas, radar, choose, visit) {
     tree(time, focus);
     wilds(time, focus, dark, overview);
     stations(time);
-    sky.update(time, dark, camera, focus, renderer, flight || overview || ritual);
+    sky.update(time, dark, camera, focus, renderer, flight || overview || ritual || skyRay.onBoard);
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
@@ -402,6 +465,7 @@ export function world(canvas, radar, choose, visit) {
     },
     isFollowing: (id) => following?.agent.id === id,
     follow(id) {
+      if (skyRay.onBoard) land();
       if (following?.agent.id === id) return endFollow();
       locate(id);
       following = actors.get(id);

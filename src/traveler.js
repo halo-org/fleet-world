@@ -158,7 +158,7 @@ export function traveler(id, role, child) {
         const dir = i === 0 ? -1 : 1;
         boots[i].rotation.x = dir * walk * 0.76;
         arms[i].position.y = 0.827 + lift;
-        arms[i].rotation.z = dir * 0.17;
+        arms[i].rotation.z = dir * (action === 'ride' ? 1.32 : 0.17);
         arms[i].rotation.x = parcel.visible
           ? -1.27
           : strike && i === 1

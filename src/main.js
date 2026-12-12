@@ -191,6 +191,10 @@ function guide() {
       'Meet the glowing echoes of past crews beneath the lantern tree. Tap one to read its messages, or the trunk to find a specific lead. Use Crew in a conversation to bring that lead’s own past couriers here.',
     ],
     [
+      'Flight',
+      'Tap the blue sky ray in Hearthbay or the highlands for a circuit of the world. Drag to look around. Tap the landscape to land.',
+    ],
+    [
       'Travel',
       'Choose a destination on the map to glide there, or walk across a bridge. Each landmark opens its crew. The gate in Hearthbay summons a new agent.',
     ],
