@@ -26,8 +26,9 @@ jobs:
       - run: docker build -t "$IMAGE" .
       - name: Check packaged client
         run: |
-          docker run -d -p 127.0.0.1:3000:3000 "$IMAGE"
-          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:3000/ > /dev/null
+          docker run -d --name world -p 127.0.0.1:3000:3000 "$IMAGE"
+          trap 'docker logs world' EXIT
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/ > /dev/null
           curl -fsS http://127.0.0.1:3000/main.js > /dev/null
       - name: Publish image
         if: github.ref == 'refs/heads/main'
