@@ -9,7 +9,7 @@ const wood = '#88472e',
 const tau = Math.PI * 2;
 export const places = [
   { x: 0, z: -6, title: 'Summon', action: 'summon' },
-  { x: -8.7, z: -6.4, title: 'Chronicle', action: 'log' },
+  { x: -8.7, z: -6.4, title: 'Skyways', action: 'map' },
   { x: 8.8, z: -6.8, title: 'Guild Hall', action: 'roster' },
 ];
 
@@ -215,6 +215,16 @@ export function island(scene, paths, portal, small) {
       x = k * Math.cos(a),
       z = k * Math.sin(a),
       w = 1 + r() * 4;
+    if (
+      (Math.abs(x) < 17 && Math.abs(z) < 17) ||
+      [
+        [0, 40],
+        [0, -40],
+        [-40, 0],
+        [40, 0],
+      ].some(([u, v]) => Math.hypot(u - x, v - z) < 20)
+    )
+      continue;
     s.orb('#6293aa', x, -1, z, w, w * 1.25, w, a, 1);
     s.orb('#5fb67f', x, w * 0.76, z, w * 0.8, w * 0.42, w * 0.8, a, 1);
     tree(x, z, w, false);
@@ -224,6 +234,7 @@ export function island(scene, paths, portal, small) {
       k = 14.6 + r(),
       x = k * Math.cos(a),
       z = k * Math.sin(a);
+    if (Math.min(Math.abs(x), Math.abs(z)) < 3.4) continue;
     if (z < 7 && i % 2 === 0) {
       tree(x, z, 3 + r() * 4, i % 6 === 0);
       paths.block(x, z, 1.5);
@@ -247,7 +258,7 @@ export function island(scene, paths, portal, small) {
   for (const { x, z, action } of places) {
     paths.block(x, z, 2.54);
     shadow(x, z, 2.55);
-    if (x) tower(s, lamp, x, z, action === 'log');
+    if (x) tower(s, lamp, x, z, action === 'map');
   }
   const rotor = sails(scene),
     stone = gate(s, lamp, scene, portal);
@@ -285,7 +296,7 @@ export function island(scene, paths, portal, small) {
   for (let i = 0; i < (small ? 740 : 1300); i++) {
     const x = r() * 31 - 15.5,
       z = r() * 31 - 15.5;
-    if (x * x + z * z > 237) continue;
+    if (x * x + z * z > 237 || Math.min(Math.abs(x), Math.abs(z)) < 1.65) continue;
     if (g.getImageData(Math.floor(x * 32 + 512), Math.floor(z * 32 + 512), 1, 1).data[0] > 185) {
       if (i % 5 === 0) s.orb('#efbe80', x, 0.008, z, 0.13, 0.025, 0.08);
       continue;
@@ -313,6 +324,8 @@ export function island(scene, paths, portal, small) {
           -j * 0.45,
         );
   }
+  rotor.castShadow = false;
+  stone.castShadow = false;
   const land = s.mesh(scene);
   lamp.mesh(scene, 0, 0, 0, glow);
   land.castShadow = true;

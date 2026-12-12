@@ -34,10 +34,11 @@ export function atmosphere(scene, small) {
     });
   }
   const sea = new T.Mesh(
-    new T.PlaneGeometry(260, 260),
+    new T.PlaneGeometry(400, 400),
     paint(`
   vec2 uv=p.xz;
-  float d=length(uv);
+  vec2 q=abs(uv);
+  float d=min(length(q),2.+min(length(q-vec2(40.,0.)),length(q-vec2(0.,40.))));
   float swell=n(uv*.65+t*.15);
   float rim=d+.45*swell+.12*sin(t*2.+uv.x*3.);
   float streak=n(uv*vec2(1.5,13.)-t*.65);
@@ -45,7 +46,7 @@ export function atmosphere(scene, small) {
   c+=.14*swell+.05*streak;
   c+=.8*(1.-smoothstep(.03,.17,abs(rim-16.45)))+.26*(1.-smoothstep(.04,.14,abs(rim-17.2)));
   c+=smoothstep(.8,.91,streak)*smoothstep(.45,.73,swell);
-  c=mix(c,vec3(.67,.92,1.),smoothstep(24.,69.,distance(p,cameraPosition)));
+  c=mix(c,vec3(.67,.92,1.),smoothstep(24.,73.,distance(p,cameraPosition))*smoothstep(14.,44.,d));
   gl_FragColor=vec4(c*mix(vec3(1.),vec3(.055,.10,.25),night),1.);
  `),
   );
@@ -53,7 +54,7 @@ export function atmosphere(scene, small) {
   sea.position.y = -0.85;
   scene.add(sea);
   const sky = new T.Mesh(
-    new T.SphereGeometry(99, 36, 18),
+    new T.SphereGeometry(310, 36, 18),
     paint(
       `
   vec3 v=normalize(p-cameraPosition);
@@ -129,7 +130,7 @@ export function atmosphere(scene, small) {
       light.color.set(dark ? '#70aaff' : '#fff2d5');
       ambient.color.set(dark ? '#9699ff' : '#fff9ff');
       ambient.groundColor.set(dark ? '#782f69' : '#ffc7b0');
-      ambient.intensity = dark ? 0.85 : 1.72;
+      ambient.intensity = dark ? 1.13 : 1.72;
       scene.fog.color.set(dark ? '#303d79' : '#b5edfa');
     },
   };
