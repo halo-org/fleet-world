@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#12253b" />
+    <title>Fleet World</title>
+    <link rel="icon" href="/compass.svg" />
+    <link rel="stylesheet" href="/main.css" />
+    <script type="module" src="/main.js"></script>
+  </head>
+  <body>
+    <main id="game">
+      <canvas id="scene" aria-label="Fleet island. Tap to walk, drag to orbit."></canvas>
+      <div id="tags"></div>
+      <header>
+        <button id="brand" class="glass">
+          <img src="/compass.svg" alt="" /><span
+            >Fleet World<small id="connection">Connecting…</small></span
+          >
+        </button>
+        <div id="stats" class="glass"></div>
+        <div class="cluster glass">
+          <button id="night" aria-label="Toggle night"></button
+          ><button id="center" aria-label="Return to player"></button
+          ><button id="help" aria-label="Field guide"></button>
+        </div>
+      </header>
+      <canvas id="radar" class="glass" width="216" height="216" aria-label="Minimap"></canvas>
+      <button id="near" class="glass" hidden></button>
+      <nav class="glass">
+        <button id="map">Map</button><button id="roster">Agents</button
+        ><button id="log">Activity</button><button id="summon" class="gold">Summon</button>
+      </nav>
+    </main>
+    <dialog>
+      <header>
+        <h2></h2>
+        <button id="close" aria-label="Close"></button>
+      </header>
+      <section></section>
+    </dialog>
+    <div role="alert" hidden id="notice"></div>
+  </body>
+</html>
