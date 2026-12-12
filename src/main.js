@@ -190,7 +190,11 @@ function guide() {
     ],
     [
       'Make something',
-      'Tap the flower, fish or star in Hearthbay to lend a spark. Tap again when the gold diamond appears to release it. Makers bring colors from the forge, loom and crystals. These creations are local, not a measure of task progress.',
+      'Tap the flower, fish or star in Hearthbay to lend a spark. Tap the finished piece when the gold diamond appears to start a parade. These creations are local, not a measure of task progress.',
+    ],
+    [
+      'Lantern dragon',
+      'A maker who blends all three colors can lead a dragon parade. Tap the dragon to take the lead. Walk to draw a trail of flowers and gather a troupe. Tap the dragon again to send it skyward.',
     ],
     [
       'Echo Grove',

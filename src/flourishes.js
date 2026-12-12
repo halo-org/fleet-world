@@ -85,6 +85,20 @@ export function showAct(m, t, spark) {
       0.17 * h,
       pigment[m.cargo],
     );
+  if (m.job.parade) {
+    for (let i = 0; i < 10; i++) {
+      const f = (u * 0.68 + i / 10) % 1,
+        a = i * 2.4;
+      spark(
+        x + cos(a) * 0.95,
+        y + 2.54 * f,
+        z + sin(a) * 0.95,
+        0.109 * (1 - f),
+        pigment[m.job.parade.parts[i % 3]],
+        0.19 * (1 - f),
+      );
+    }
+  }
   if (k === 'deliver') {
     for (let i = 0; i < 16; i++) {
       const f = (u + i / 16) % 1;

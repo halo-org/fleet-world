@@ -23,11 +23,12 @@ export function plot(x, z, first) {
     get title() {
       return this.needsParts
         ? `Help grow · ${names[this.parts[0]]}`
-        : `Release · ${names[this.parts[0]]}`;
+        : `Start parade · ${names[this.parts[0]]}`;
     },
-    add(kind, t) {
+    add(kind, t, maker) {
       if (!this.needsParts || !pigment[kind]) return false;
       this.parts.push(kind);
+      if (maker != null) this.maker = maker;
       if (!this.needsParts) this.ripe = t;
       return true;
     },
@@ -45,6 +46,7 @@ export function plot(x, z, first) {
         const next = ingredients.filter((k) => k !== this.parts[0]);
         this.parts = [next[(ingredients.indexOf(this.parts[2]) + this.cycle) % 2]];
         this.launched = null;
+        this.maker = undefined;
         this.called = 0;
       }
     },

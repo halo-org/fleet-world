@@ -42,6 +42,7 @@ function invite(m, { actors, paths, season, plots }, t) {
       other === m ||
       other.enter > 0 ||
       other.job?.duet ||
+      other.job?.parade ||
       other.state === 'stalled' ||
       other.state === 'snoozed' ||
       other.mind?.socialAt > t
@@ -112,6 +113,38 @@ function choose(m, world, t) {
       { x: -2 + Math.cos(m.seed) * 5, z: -39 + Math.sin(m.seed) * 4 },
     );
   const p = m.root.position;
+  const event = world.parade;
+  if (
+    event &&
+    event.leader !== m &&
+    event.until > t + 2 &&
+    mind.lastParade !== event.start &&
+    !m.cargo &&
+    distance(p, event.leader.root.position) < 14
+  ) {
+    const occupied = new Set(),
+      roles = new Set();
+    for (const actor of actors.values())
+      if (actor.job?.parade === event) {
+        occupied.add(actor.job.slot);
+        roles.add(actor.job.kind);
+      }
+    const slot = [0, 1, 2, 3, 4].find((i) => !occupied.has(i));
+    if (slot != null) {
+      mind.lastParade = event.start;
+      m.job = {
+        parade: event,
+        slot,
+        kind: mind.pick(
+          ['dance', 'drum', 'juggle', 'flag', 'tumble'].filter((role) => !roles.has(role)),
+        ),
+        next: 0,
+        leave: t + 10 + roll() * 9,
+      };
+      m.until = 0;
+      return;
+    }
+  }
   if (invite(m, world, t)) return;
   const busy = m.state === 'busy';
   let best = -Infinity,
@@ -192,10 +225,46 @@ function perform(m, world, t) {
   return duet.kind;
 }
 
+function march(m, world, t, dt, walk) {
+  const { parade, slot, kind } = m.job;
+  const p = m.root.position,
+    lead = parade.leader.root.position;
+  m.beat = t - parade.start;
+  if (t >= m.job.next) {
+    const bar = Math.floor(m.beat / 4);
+    const step = parade.parts[bar % 3];
+    const a = slot * 2.4 + bar * 0.86;
+    let offsetX = 3.25 * Math.sin(a),
+      offsetZ = 3.25 * Math.cos(a);
+    if (step === 'forge') {
+      offsetX = (slot % 2 === 0 ? -1 : 1) * (1.9 + 0.72 * Math.floor(slot / 2));
+      offsetZ = 1.35 * (slot - 2);
+    } else if (step === 'loom') {
+      offsetX = 2.4 * (slot - 2);
+      offsetZ = -2.55 + 0.66 * Math.abs(slot - 2);
+    }
+    const goal = { x: lead.x + offsetX, z: lead.z + offsetZ };
+    m.route = distance(p, goal) > 1.1 ? world.paths.route(p, goal) : [];
+    m.job.next = t + 0.74;
+  }
+  const moving = walk(m, m.route[0], dt * 7.15);
+  if (!moving && m.route.length) m.route.shift();
+  if (moving || m.route.length) return 'run';
+  m.root.rotation.y = Math.atan2(lead.x - p.x, lead.z - p.z);
+  return kind;
+}
+
 export function activity(m, world, t, dt, walk) {
   m.mind ??= personality(m, world.season);
   const job = m.job;
-  if (job?.kind === 'deliver' && !job.site.needsParts) m.job = null;
+  if (job?.parade) {
+    if (
+      job.parade !== world.parade ||
+      t >= Math.min(job.leave, job.parade.until) ||
+      distance(m.root.position, job.parade.leader.root.position) > 21
+    )
+      m.job = null;
+  } else if (job?.kind === 'deliver' && !job.site.needsParts) m.job = null;
   else if (job?.duet) {
     const { duet, peer } = job;
     if (
@@ -206,10 +275,11 @@ export function activity(m, world, t, dt, walk) {
       m.job = null;
   } else if (job && m.until && t >= m.until) {
     if (crafts.includes(job.kind)) m.cargo = job.kind;
-    if (job.kind === 'deliver' && job.site.add(m.cargo, t)) m.cargo = null;
+    if (job.kind === 'deliver' && job.site.add(m.cargo, t, m.agent.id)) m.cargo = null;
     m.job = null;
   }
   if (!m.job) choose(m, world, t);
+  if (m.job.parade) return march(m, world, t, dt, walk);
   const p = m.root.position,
     goal = m.route[0],
     running =

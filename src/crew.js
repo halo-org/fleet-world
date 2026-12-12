@@ -5,6 +5,7 @@ import { state, labels, title, colors } from './fleet.js';
 import { height } from './valley.js';
 import { magic, beds } from './work.js';
 import { activity } from './behavior.js';
+import { festivals } from './festival.js';
 
 const pads = [
   [-5, 1],
@@ -146,10 +147,17 @@ export function crew(scene, paths, small, choose, player, plots) {
       m.tag.ariaLabel = m.tag.title;
     }
   }
+  const parade = festivals(player, actors);
   const world = { actors, paths, plots, spell, season: Math.floor(Math.random() * 2 ** 32) };
   function update(t, dt, route, dark) {
     world.dark = dark;
-    for (const plot of plots) plot.tick(t);
+    for (const plot of plots) {
+      const prior = plot.launched;
+      plot.tick(t);
+      if (prior == null && plot.launched != null) parade.release(plot, t, false);
+    }
+    parade.update(t);
+    world.parade = parade.current;
     for (const m of actors.values()) {
       if (m.enter > 0) {
         m.enter -= dt;
@@ -164,7 +172,15 @@ export function crew(scene, paths, small, choose, player, plots) {
           : 'rest'
         : activity(m, world, t, dt, walk);
       const moving = m.action === 'run' || m.action === 'walk';
-      m.pose(reduced ? 0 : t, moving ? 1 : 0, m.state, m.action, m.beat, m.cargo);
+      m.pose(
+        reduced ? 0 : t,
+        moving ? 1 : 0,
+        m.state,
+        m.action,
+        m.beat,
+        m.cargo,
+        m.job?.parade ? m.job.kind : null,
+      );
     }
     particles(actors, reduced ? 0 : t, route, player.root.position, plots);
     for (let i = effects.length - 1; i >= 0; i--) {
@@ -190,6 +206,7 @@ export function crew(scene, paths, small, choose, player, plots) {
     }
   }
   return {
+    parade,
     actors,
     sync,
     spell,

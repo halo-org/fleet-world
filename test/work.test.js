@@ -81,6 +81,24 @@ test('a change to sleep breaks a rendezvous without inventing a handoff', () => 
   assert.notEqual(courier.action, 'wave');
 });
 
+test('a parade fills distinct roles and releases the crew when it ends', () => {
+  const cast = Array.from({ length: 5 }, (_, i) => actor(String(i), 'idle', i - 2));
+  const leader = actor('10', 'idle');
+  const parade = { leader, start: 0, until: 30, parts: ['forge', 'loom', 'crystal'] };
+  const world = {
+    actors: new Map(cast.map((m) => [m.agent.id, m])),
+    paths: new Paths(),
+    plots: [],
+    season: 4,
+    parade,
+  };
+  for (const m of cast) activity(m, world, 0, 0.05, walk);
+  assert.equal(new Set(cast.map((m) => m.job.kind)).size, 5);
+  parade.until = 1;
+  for (const m of cast) activity(m, world, 1, 0.05, walk);
+  assert.ok(cast.every((m) => !m.job.parade));
+});
+
 test('busy makers keep working when all projects are full', () => {
   const lead = actor('1', 'busy');
   const { site, tick } = simulation(lead);

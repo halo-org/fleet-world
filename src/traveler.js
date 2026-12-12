@@ -129,13 +129,57 @@ export function traveler(id, role, child) {
     marker.ring('#fff8bb', 0, 0.051, 0, 0.686, 0.034);
     marker.mesh(root, 0, 0, 0, glow);
   }
+  let drum, flag;
+  function costume(role, beat) {
+    if (role === 'drum' && !drum) {
+      const shell = new Sculpt();
+      shell.drum('#cb3557', 0, 0, 0, 0.46, 0.47, 0.46, 15);
+      for (const y of [-0.22, 0.22]) shell.drum(gold, 0, y, 0, 0.49, 0.07, 0.49, 15);
+      shell.drum(ivory, 0, 0.26, 0, 0.433, 0.035, 0.433, 15);
+      for (let i = 0; i < 12; i++)
+        shell.drum(
+          gold,
+          0.46 * Math.sin((i * Math.PI) / 6),
+          0,
+          0.46 * Math.cos((i * Math.PI) / 6),
+          0.024,
+          0.42,
+          0.024,
+          4,
+        );
+      drum = shell.mesh(figure, 0, 0.71, 0.74, portrait);
+    }
+    if (role === 'flag' && !flag) {
+      const pennant = new Sculpt();
+      pennant.drum(gold, 0, 0.53, 0, 0.045, 2.96, 0.045, 7);
+      pennant.gem('#ffe179', 0, 2.18, 0, 0.16, 0.26);
+      for (let i = 0; i < 9; i++)
+        pennant.box(
+          i === 0 || i === 8 ? gold : i % 2 ? '#fd6687' : '#d3345f',
+          0.07 + i * 0.133,
+          1.55,
+          0.11 * Math.sin(i * 0.83),
+          0.158,
+          0.86 - i * 0.085,
+          0.072,
+        );
+      flag = pennant.mesh(figure, 0.52, 1.07, 0.33, portrait);
+    }
+    if (drum) drum.visible = role === 'drum';
+    if (flag) {
+      flag.visible = role === 'flag';
+      flag.rotation.z = -0.43 + 0.39 * Math.sin(beat * 5);
+      flag.rotation.y = 0.53 * Math.sin(beat * 3);
+    }
+  }
   return {
     root,
-    pose(t, move, state, action, beat = 0, cargo) {
+    pose(t, move, state, action, beat = 0, cargo, role) {
+      costume(role, beat);
       const rush = action === 'run',
         strike = action === 'forge',
         scribble = action === 'loom';
-      parcel.visible = rush && !!(cargo || (state === 'busy' && child));
+      parcel.visible = !role && rush && !!(cargo || (state === 'busy' && child));
       hammer.visible = strike;
       const walk = Math.sin(t * (rush ? 17 : 12)) * move,
         work = state === 'busy',
@@ -174,7 +218,15 @@ export function traveler(id, role, child) {
                     : Math.sin(t * 2) * 0.12;
       }
       const sway = Math.sin(beat * 5.1);
-      if (action === 'dance') {
+      if (role === 'drum') {
+        arms[0].rotation.x = -1.98 + 0.53 * Math.sin(beat * 10);
+        arms[1].rotation.x = -1.98 - 0.53 * Math.sin(beat * 10);
+        trunk.rotation.z = 0.15 * sway;
+      } else if (role === 'flag') {
+        arms[1].rotation.x = -1.85 + 0.29 * sway;
+        arms[1].rotation.z = 0.33;
+        figure.position.y = 0.16 * Math.abs(sway);
+      } else if (action === 'dance') {
         figure.position.y = 0.36 * Math.abs(sway);
         figure.rotation.z = 0.29 * sway;
         figure.rotation.y = 2 * Math.PI * T.MathUtils.smoothstep(beat % 2.6, 1.54, 2.55);

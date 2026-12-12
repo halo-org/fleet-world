@@ -7,6 +7,7 @@ import { districts } from './districts.js';
 import { valley, height as elevation, groundHit } from './valley.js';
 import { workshops } from './work.js';
 import { gardens } from './projects.js';
+import { festivalArt } from './festival.js';
 import { grove, memoryTree } from './grove.js';
 import { radius, ranges, blend } from './ranges.js';
 import { skyway } from './skyway.js';
@@ -36,6 +37,7 @@ export function world(canvas, radar, choose, visit) {
     wilds = valley(scene, paths, small),
     sites = monuments(scene, paths),
     stations = workshops(scene, paths),
+    festival = festivalArt(scene, reduced),
     garden = gardens(scene, paths),
     { plots } = garden;
   const tree = memoryTree(scene, paths),
@@ -43,6 +45,11 @@ export function world(canvas, radar, choose, visit) {
     mail = bells(scene, paths, reduced, choose);
   let helpingUntil = 0;
   function interact(name, filter) {
+    if (name === 'parade') {
+      locate(null);
+      parade.interact(t);
+      return;
+    }
     if (name === 'craft') {
       if (flight || t < helpingUntil) return;
       const site = plots[filter];
@@ -53,6 +60,7 @@ export function world(canvas, radar, choose, visit) {
       route = [];
       player.root.rotation.y = Math.atan2(site.x - p.x, site.z - p.z);
       site.touch(t);
+      if (site.launched != null) parade.release(site, t, true);
       helpingUntil = t + 0.55;
       return;
     }
@@ -69,6 +77,7 @@ export function world(canvas, radar, choose, visit) {
       locate(null);
       route = [];
       input.reset();
+      parade.dismiss(t);
       skyRay.board();
       return;
     }
@@ -91,7 +100,7 @@ export function world(canvas, radar, choose, visit) {
   const player = traveler('', '', false),
     wing = glider(player.root),
     team = crew(scene, paths, small, choose, player, plots),
-    { actors } = team;
+    { actors, parade } = team;
   player.root.position.set(0, 0, 2.25);
   scene.add(player.root);
   let target = player,
@@ -196,6 +205,7 @@ export function world(canvas, radar, choose, visit) {
     map(false);
   }
   function fly(to) {
+    parade.dismiss(t);
     skyRay.release();
     if (to !== grove) visit('leaveGrove');
     const p = player.root.position;
@@ -234,6 +244,10 @@ export function world(canvas, radar, choose, visit) {
       return;
     }
     if (skyRay.onBoard) return land();
+    if (festival.head && parade.current?.until > t) {
+      const head = project(festival.head);
+      if (head.depth < 1 && Math.hypot(head.x - x, head.y - y) < 37) return interact('parade');
+    }
     if (skyRay.visible) {
       const perch = project(skyRay.hitch, 1.5);
       if (perch.depth < 1 && Math.hypot(perch.x - x, perch.y - y) < 36) return interact('ride');
@@ -318,6 +332,18 @@ export function world(canvas, radar, choose, visit) {
         near?.action !== 'craft'
       )
         near = skyRay.hitch;
+      const event = parade.current;
+      if (
+        event &&
+        event.until > t &&
+        distance(p, event.leader.root.position) < 10 &&
+        near?.action !== 'craft'
+      ) {
+        near = {
+          action: 'parade',
+          title: event.leader === player ? 'Send skyward' : 'Lead the parade',
+        };
+      }
     } else if (exploring && !spirits.near && spirits.actors.has(target.agent?.id)) {
       near = { title: 'Glide to Echo Grove', action: 'join', filter: target.agent.id };
     }
@@ -497,6 +523,7 @@ export function world(canvas, radar, choose, visit) {
     tree(time, focus);
     wilds(time, focus, dark, overview);
     stations(time);
+    festival.update(parade.current, t, dt, overview || ritual || !!flight || skyRay.onBoard, focus);
     garden.draw(time, focus, overview || ritual);
     sky.update(time, dark, camera, focus, renderer, flight || overview || ritual || skyRay.onBoard);
     renderer.render(scene, camera);
