@@ -15,6 +15,7 @@ Open `http://127.0.0.1:3000/` and sign in to Fleet. For a separate, simulated va
 
 Tap to walk around obstacles. Drag to orbit, pinch or scroll to zoom. Use WASD or arrows and E with a keyboard, F for fullscreen. Choose a point on the map to glide there. The minimap is north-up. **Map → Find a traveler** includes agents beyond the current 3D crowd limit.
 
+- Choose **Map → World** to cross the mountains to Frostspire, Saffron Reach, Lumenwood or Jade Fen. Pick a landmark or tap a spot on the terrain. Choose **Valley** to see the guild districts up close.
 - Tap the glowing gate or its star shortcut. Choose a role, type a task and open the gate. Roles use Fleet's configured defaults.
 - Tap a traveler to chat. Send steers a working agent. The clock queues a message instead. The stop button interrupts the turn without stopping background work. Follow with the footprints button, then tap the ground or the following indicator to stop.
 - Couriers report to their lead. Use the crew icon for direct reports and past assignments at every depth. **Map → Echo Grove** opens the same archive by lead. Select Settled to look up a retired lead. Ended subagents are read-only and never rejoin the active crowd.

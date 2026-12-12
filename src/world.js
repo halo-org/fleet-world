@@ -4,9 +4,11 @@ import { atmosphere } from './sky.js';
 import { Paths, realms } from './navigation.js';
 import { traveler } from './traveler.js';
 import { districts } from './districts.js';
-import { valley, height as elevation } from './valley.js';
+import { valley, height as elevation, groundHit } from './valley.js';
 import { workshops } from './work.js';
 import { grove, memoryTree } from './grove.js';
+import { radius, ranges, blend } from './ranges.js';
+import { monuments } from './monuments.js';
 import { atlas } from './atlas.js';
 import { controls, glider } from './controls.js';
 import { crew, walk } from './crew.js';
@@ -28,6 +30,7 @@ export function world(canvas, radar, choose, visit) {
     wind = island(scene, paths, sky.portal, small),
     towns = districts(scene, paths, small),
     wilds = valley(scene, paths, small),
+    sites = monuments(scene, paths),
     stations = workshops(scene, paths);
   const tree = memoryTree(scene, paths);
   const sights = [...places, grove, ...realms.slice(1).map((r) => r.landmark)];
@@ -116,6 +119,7 @@ export function world(canvas, radar, choose, visit) {
   const waypoint = ring('#fffae0', 0.48),
     highlight = ring('#fff5ae', 0.78);
   function map(show = !overview) {
+    if (show && !overview) chart.open(player.root.position);
     overview = show;
     document.getElementById('game').classList.toggle('overview', show);
     document.getElementById('map').ariaPressed = String(show);
@@ -141,10 +145,20 @@ export function world(canvas, radar, choose, visit) {
     input.reset();
     locate(null);
     route = [];
-    const point = paths.route(p, { x: to.x, z: to.z + (to.name ? 2.4 : 0) }).at(-1) ?? p;
+    const point = paths.landing({
+      x: to.x,
+      z: to.z + (ranges.includes(to) ? 13 : to.name ? 3.4 : 0),
+    });
     const goal = new T.Vector3(point.x, elevation(point.x, point.z), point.z);
-    const duration = Math.min(4.2, Math.max(0.7, distance(goal, p) / 14));
-    flight = { from: p.clone(), goal, progress: 0, duration };
+    const length = distance(goal, p);
+    const duration = Math.min(6.5, Math.max(0.7, length / 21));
+    flight = {
+      from: p.clone(),
+      goal,
+      progress: 0,
+      duration,
+      lift: Math.min(37, 6 + length * 0.21),
+    };
     player.root.rotation.y = Math.atan2(goal.x - p.x, goal.z - p.z);
   }
   function project(p, y = 0) {
@@ -158,7 +172,7 @@ export function world(canvas, radar, choose, visit) {
   function tap(x, y) {
     if (overview) {
       ray.setFromCamera(new T.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
-      if (ray.ray.intersectPlane(ground, v) && Math.hypot(v.x, v.z) < 56) fly(v);
+      if (ray.ray.intersectPlane(ground, v) && Math.hypot(v.x, v.z) < radius) fly(v);
       else map(false);
       return;
     }
@@ -178,14 +192,7 @@ export function world(canvas, radar, choose, visit) {
     if (closest?.agent) return choose(closest.agent.id);
     if (closest) return visit(closest.action || 'roster', closest.filter);
     ray.setFromCamera(new T.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
-    if (ray.ray.intersectPlane(ground, v)) {
-      for (let i = 0; i < 3; i++) {
-        const y = elevation(v.x, v.z);
-        if (!y) break;
-        ray.ray.at((y - camera.position.y) / ray.ray.direction.y, v);
-      }
-      go(v.x, v.z);
-    }
+    if (groundHit(ray.ray, v)) go(v.x, v.z);
   }
   function go(x, z) {
     if (flight) return;
@@ -230,7 +237,8 @@ export function world(canvas, radar, choose, visit) {
       const f = flight,
         u = (f.progress = Math.min(1, f.progress + (reduced ? 1 : dt / f.duration)));
       p.lerpVectors(f.from, f.goal, u * u * (3 - 2 * u));
-      p.y += 7 * Math.sin(Math.PI * u);
+      p.y += f.lift * Math.sin(Math.PI * u);
+      wing.rotation.z = 0.19 * Math.sin(Math.PI * 2 * u);
       if (u >= 1) {
         flight = null;
         p.y = 0;
@@ -264,9 +272,11 @@ export function world(canvas, radar, choose, visit) {
   }
   function aim(dt) {
     if (overview) {
-      camera.position.y = 164 / Math.min(1, camera.aspect);
+      const d =
+        chart.span / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, camera.aspect));
+      camera.position.set(0, d, 0.1);
     }
-    scene.fog.near = overview ? camera.position.y + 120 : 30;
+    scene.fog.near = overview ? camera.position.y + 120 : 37;
     scene.fog.far = overview ? camera.position.y + 160 : 104;
     if (ritual) {
       const portrait = camera.aspect < 1.24;
@@ -279,20 +289,23 @@ export function world(canvas, radar, choose, visit) {
         guest.pose(reduced ? 0 : t, 0, 'busy');
       }
     } else if (overview) {
-      const landscape = camera.aspect > 1;
-      camera.position.set(0, (164 / Math.min(1, camera.aspect)) * (landscape ? 1 : 1.01), 0.1);
       camera.far = Math.max(380, camera.position.y + 40);
       camera.updateProjectionMatrix();
       camera.lookAt(0, 0, 0);
     } else {
       focus.lerp(target.root.position, reduced ? 1 : 1 - Math.exp(-dt * 7));
-      const a = flight ? 0.86 : orbit.pitch,
-        d = flight ? 26 : orbit.zoom * (camera.aspect < 0.85 ? 22 : 19);
+      const vista = blend(Math.hypot(focus.x, focus.z), 48, 83);
+      const a = flight ? 0.78 : orbit.pitch - vista * 0.025,
+        d = flight ? 31 : orbit.zoom * ((camera.aspect < 0.85 ? 22 : 19) + vista * 5);
       camera.position
         .set(Math.sin(orbit.yaw) * Math.cos(a), Math.sin(a), Math.cos(orbit.yaw) * Math.cos(a))
         .multiplyScalar(d)
         .add(focus);
-      camera.lookAt(focus);
+      camera.position.y = Math.max(
+        camera.position.y,
+        elevation(camera.position.x, camera.position.z) + 2.2,
+      );
+      camera.lookAt(focus.x, focus.y + (flight ? 0 : d * (0.059 + vista * 0.11)), focus.z);
     }
     sightDepth.value = ritual || overview || flight ? 0 : camera.position.distanceTo(focus);
     camera.updateMatrixWorld();
@@ -349,12 +362,13 @@ export function world(canvas, radar, choose, visit) {
       lastMap = t;
     }
     const time = reduced ? 0 : t;
-    sky.update(time, dark);
     wind(time);
+    sites(time, focus, overview);
     towns(time, focus, overview);
     tree(time, focus);
     wilds(time, focus, dark, overview);
     stations(time);
+    sky.update(time, dark, camera, focus, renderer, flight || overview || ritual);
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);

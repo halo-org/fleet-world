@@ -426,6 +426,35 @@ section img {
   inset: 0;
   pointer-events: none;
 }
+.atlas .scale {
+  position: absolute;
+  pointer-events: auto;
+  bottom: var(--bottom);
+  right: calc(var(--edge) + 72px);
+  min-width: 78px;
+  color: var(--gold);
+  min-height: 50px;
+  margin-bottom: 3px;
+}
+.your-position {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  box-shadow:
+    0 0 0 4px #22e5db88,
+    0 0 0 8px #12395533;
+  border-radius: 50%;
+  border: 2px solid #107279;
+}
+@media (max-width: 360px) {
+  #game #find {
+    font-size: 13px;
+    padding: 7px;
+  }
+}
 .destination {
   position: absolute;
   left: 0;

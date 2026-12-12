@@ -1,4 +1,5 @@
 import { Sculpt } from './sculpt.js';
+import { ranges, radius } from './ranges.js';
 import { realms } from './navigation.js';
 
 export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) {
@@ -8,7 +9,8 @@ export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) 
   let drag = false,
     span = 0,
     near;
-  const orbit = { yaw: -0.12, pitch: 0.47, zoom: 0.94 };
+  const orbitHeight = 0.39;
+  const orbit = { yaw: -0.12, pitch: orbitHeight, zoom: 0.94 };
   function scale(f) {
     map(false);
     orbit.zoom = Math.max(0.49, Math.min(1.94, orbit.zoom * f));
@@ -29,7 +31,7 @@ export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) 
     pointers.set(e.pointerId, e);
     if (pointers.size === 1) {
       orbit.yaw -= dx * 0.006;
-      orbit.pitch = Math.max(0.29, Math.min(1.29, orbit.pitch + dy * 0.004));
+      orbit.pitch = Math.max(0.17, Math.min(1.29, orbit.pitch + dy * 0.004));
     } else {
       const [a, b] = pointers.values(),
         d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
@@ -47,10 +49,11 @@ export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) 
   };
   radar.onclick = (e) => {
     const rect = radar.getBoundingClientRect(),
-      x = 116 * ((e.clientX - rect.left) / rect.width - 0.5),
-      z = 116 * ((e.clientY - rect.top) / rect.height - 0.5);
+      extent = Number(radar.dataset.extent) || 58,
+      x = extent * 2 * ((e.clientX - rect.left) / rect.width - 0.5),
+      z = extent * 2 * ((e.clientY - rect.top) / rect.height - 0.5);
     fly(
-      realms.reduce((best, r) =>
+      (extent > radius ? [...realms, ...ranges] : realms).reduce((best, r) =>
         Math.hypot(x - r.x, z - r.z) < Math.hypot(x - best.x, z - best.z) ? r : best,
       ),
     );
@@ -73,7 +76,7 @@ export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) 
   return {
     orbit,
     reset() {
-      Object.assign(orbit, { yaw: 0, pitch: 0.47, zoom: 0.94 });
+      Object.assign(orbit, { yaw: 0, pitch: orbitHeight, zoom: 0.94 });
     },
     update(next) {
       near = next;
