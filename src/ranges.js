@@ -1,6 +1,15 @@
 // The highlands rise above the central valley. Roads and landings use the same
 // surface as the walkers, the painted chart and the renderer.
-export const radius = 168;
+export const radius = 240;
+export const frontiers = [
+  { name: 'Chimes', x: -145, z: -145, elevation: 20, color: '#95efff', pet: 'Frost fox' },
+  { name: 'Skyloom', x: 145, z: -145, elevation: 28, color: '#ffd3fa', pet: 'Cloud hare' },
+  { name: 'Tideglass', x: 145, z: 145, elevation: 0.23, color: '#66ffe4', pet: 'Reef drake' },
+  { name: 'Emberfall', x: -145, z: 145, elevation: 9, color: '#ffab75', pet: 'Cinder cub' },
+];
+export function frontier(x, z) {
+  return frontiers[z < 0 ? (x < 0 ? 0 : 1) : x < 0 ? 3 : 2];
+}
 export const ranges = [
   { name: 'Frostspire', x: 0, z: -124, color: '#bbebff', filter: 'stalled', elevation: 15 },
   { name: 'Saffron Reach', x: -121, z: -8, color: '#ffbb74', filter: 'busy', elevation: 8 },
@@ -37,15 +46,37 @@ export function ridge(x, z) {
   const ground = h * (0.65 + 0.35 * blend(lane, 1, 9)) + max(0, 1.3 - h) * blend(lane, 6, 1);
   const region = province(x, z);
   const apron = blend(hypot(x - region.x, z - region.z), 18, 31);
-  return (region.elevation * (1 - apron) + ground * apron) * (1 - blend(hypot(x, z), 153, 179));
+  const r = hypot(x, z),
+    valley = region.elevation * (1 - apron) + ground * apron;
+  if (r < 144) return valley;
+  const site = frontier(x, z),
+    d = hypot(x - site.x, z - site.z);
+  const relief =
+    site === frontiers[2]
+      ? max(-0.35, 1 + wave * 1.85)
+      : site.elevation + wave * 5 + 3 * sin(r * 0.33);
+  const ridge = site.elevation + (relief - site.elevation) * blend(d, 19, 44);
+  const mix = blend(r, 144, 183) * blend(min(abs(x), abs(z)), 0, 54);
+  return (
+    (valley + (ridge - valley) * mix) * (1 - blend(r, radius - 15, radius + 6)) -
+    2 * blend(r, radius, radius + 7)
+  );
 }
 export function trail(x, z) {
-  const { min, abs, sin, hypot } = Math;
+  const { min, max, abs, sin, hypot } = Math;
   const r = hypot(x, z);
   const bend = sin(r * 0.088) * 8 * blend(r, 52, 85) * blend(r, 128, 105);
-  return min(abs(x - bend), abs(z + bend), abs(r - 119 + 7 * sin((x + z) * 0.071)));
+  return min(
+    abs(x - bend),
+    abs(z + bend),
+    abs(r - 119 + 7 * sin((x + z) * 0.071)),
+    abs(r - 205 + 5 * sin(x * 0.09)),
+    max(100 - r, abs(abs(x) - abs(z) + sin(r * 0.12) * 4)),
+  );
 }
 export function landing(x, z) {
   const r = province(x, z);
-  return (x - r.x) ** 2 + (z - r.z) ** 2 < 310;
+  const site = frontier(x, z);
+  if (Math.abs(x - site.x) < 9 && z > site.z && z < site.z + 42) return true;
+  return (x - r.x) ** 2 + (z - r.z) ** 2 < 310 || (x - site.x) ** 2 + (z - site.z) ** 2 < 380;
 }

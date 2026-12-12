@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Sculpt, glow, random } from './sculpt.js';
-import { radius, province, landing, trail, blend, ranges } from './ranges.js';
+import { radius, province, landing, trail, blend, ranges, frontier, frontiers } from './ranges.js';
 
 const { hypot, abs, sin, cos } = Math;
 const tau = Math.PI * 2;
@@ -10,6 +10,7 @@ const palette = [
   ['#286063', '#4ca799', '#b897ef'],
   ['#157d77', '#62b276', '#c1dc6e'],
 ].map((row) => row.map((c) => new T.Color(c)));
+const soils = ['#779bdd', '#cd8ed6', '#72cbaa', '#713b59'].map((c) => new T.Color(c));
 const dirt = new T.Color('#ebc787'),
   rock = new T.Color('#698295');
 export function tint(color, x, y, z) {
@@ -22,9 +23,13 @@ export function tint(color, x, y, z) {
     .copy(low)
     .lerp(mid, blend(level, 0, 0.52))
     .lerp(high, blend(level, 0.49, 0.99));
+  if (hypot(x, z) > 139) {
+    const site = frontier(x, z);
+    color.lerp(soils[frontiers.indexOf(site)], 0.78 * blend(hypot(x - site.x, z - site.z), 80, 18));
+  }
   color.multiplyScalar(0.94 + 0.075 * n);
   color.lerp(dirt, 0.9 * blend(trail(x, z), 3.9, 1));
-  color.lerp(rock, blend(hypot(x, z), 157, 177) * 0.58);
+  color.lerp(rock, blend(hypot(x, z), radius - 11, radius + 9) * 0.58);
   return color;
 }
 
@@ -78,8 +83,10 @@ export function highlands(scene, paths, height, small) {
           h = height(u, v);
         if (h < -0.08 || trail(u, v) < 2.7 || landing(u, v) || hypot(u, v) > radius) continue;
         const scale = 2.3 + r() * 4.4;
-        if (j % 3) paths.block(u, v, 0.55 + scale * 0.064);
-        props.push({ x: u, z: v, h, scale, variant: j });
+        const near = frontier(u, v);
+        const site = hypot(u - near.x, v - near.z) < 58 ? near : null;
+        if (j % 3 || site) paths.block(u, v, 0.55 + scale * 0.064);
+        props.push({ x: u, z: v, h, scale, variant: j, site });
       }
       g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
       g.computeVertexNormals();
@@ -92,9 +99,59 @@ export function highlands(scene, paths, height, small) {
   function decorate(tile) {
     const s = new Sculpt(),
       l = new Sculpt();
-    for (const { x, z, h, scale: k, variant: i } of tile.props) {
+    for (const { x, z, h, scale: k, variant: i, site } of tile.props) {
       const region = province(x, z);
-      if (i % 3 === 0) {
+      if (site) {
+        const idx = frontiers.indexOf(site);
+        if (idx === 0 || idx === 3) {
+          for (const side of [-1, 0, 1]) {
+            const w = k * (side ? 0.6 : 1.23);
+            s.drum(
+              idx === 0 ? '#668bd0' : '#393151',
+              x + side * 0.55,
+              h + w * 0.4,
+              z,
+              k * 0.17,
+              w,
+              0.4,
+              6,
+              0,
+              i,
+              -side * 0.21,
+            );
+            l.gem(site.color, x + side * (0.55 + w * 0.1), h + w * 0.87, z, 0.39, w * 0.24);
+          }
+        } else if (idx === 1) {
+          s.drum('#754762', x, h + k * 0.29, z, 0.32, k * 0.75, 0.134, 7);
+          for (let j = 0; j < 5; j++)
+            s.orb(
+              j % 2 ? '#e689c9' : '#eeaccb',
+              x + sin(j * 2.4) * k * 0.25,
+              h + k * (0.68 + j * 0.06),
+              z + cos(j * 2.4) * k * 0.25,
+              k * 0.36,
+              k * 0.26,
+              k * 0.33,
+              j,
+            );
+        } else {
+          for (let j = -2; j <= 2; j++)
+            s.drum(
+              i % 2 ? '#dc6584' : '#ffa37b',
+              x + j * 0.32,
+              h + k * 0.19,
+              z,
+              0.214,
+              k * (0.65 - 0.13 * abs(j)),
+              0.054,
+              7,
+              0,
+              0,
+              -j * 0.34,
+            );
+          l.orb('#c3fcff', x, h + k * 0.55, z, 0.19);
+        }
+      } else if (i % 3 === 0) {
         s.orb(
           region === ranges[0] ? '#dbf7ff' : region === ranges[1] ? '#a04739' : '#5e9875',
           x,

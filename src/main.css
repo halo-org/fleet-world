@@ -172,6 +172,32 @@ dialog,
   background: #10243cee;
   border-radius: 19px;
 }
+.sound {
+  position: absolute;
+  left: var(--edge);
+  top: calc(var(--top, 10px) + 64px);
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  pointer-events: auto;
+}
+.rune {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 46px;
+  min-height: 46px;
+  pointer-events: auto;
+  padding: 0;
+  color: #fff;
+  font-size: 18px;
+  border-radius: 50%;
+}
+.rune.bright {
+  color: #352435;
+  background: #ffdf79;
+  box-shadow: 0 0 20px #ffc452;
+}
 .tag {
   pointer-events: auto;
   position: absolute;
@@ -490,6 +516,18 @@ section img {
   border-color: var(--tone);
   min-width: 112px;
   line-height: 1.25;
+}
+.atlas.wide .destination {
+  min-width: 0;
+  width: min(29vmin, 145px);
+  padding: 6px 2px;
+  min-height: 44px;
+}
+.atlas.wide .destination strong {
+  font-size: clamp(12px, 3.3vmin, 17px);
+}
+.atlas.wide .destination small {
+  font-size: clamp(10px, 2.9vmin, 13px);
 }
 .destination:hover {
   background: #1e3951;

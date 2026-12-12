@@ -9,7 +9,8 @@ import { workshops } from './work.js';
 import { gardens } from './projects.js';
 import { festivalArt } from './festival.js';
 import { grove, memoryTree } from './grove.js';
-import { radius, ranges, blend } from './ranges.js';
+import { radius, ranges, frontiers, blend } from './ranges.js';
+import { expeditions } from './expeditions.js';
 import { skyway } from './skyway.js';
 import { bells } from './bells.js';
 import { monuments } from './monuments.js';
@@ -36,6 +37,7 @@ export function world(canvas, radar, choose, visit) {
     towns = districts(scene, paths, small),
     wilds = valley(scene, paths, small),
     sites = monuments(scene, paths),
+    journey = expeditions(scene, paths, reduced),
     stations = workshops(scene, paths),
     festival = festivalArt(scene, reduced),
     garden = gardens(scene, paths),
@@ -45,6 +47,8 @@ export function world(canvas, radar, choose, visit) {
     mail = bells(scene, paths, reduced, choose);
   let helpingUntil = 0;
   function interact(name, filter) {
+    if (name === 'replay') return journey.replay();
+    if (name === 'trial') return journey.press();
     if (name === 'call') {
       if (flight || skyRay.onBoard || overview || ritual || reduced) return;
       locate(null);
@@ -221,7 +225,17 @@ export function world(canvas, radar, choose, visit) {
     route = [];
     const point = paths.landing({
       x: to.x,
-      z: to.z + (ranges.includes(to) ? 13 : to === grove ? 8.4 : to.name ? 3.4 : 0),
+      z:
+        to.z +
+        (frontiers.includes(to)
+          ? 9
+          : ranges.includes(to)
+            ? 13
+            : to === grove
+              ? 8.4
+              : to.name
+                ? 3.4
+                : 0),
     });
     const goal = new T.Vector3(point.x, elevation(point.x, point.z), point.z);
     const length = distance(goal, p);
@@ -251,6 +265,7 @@ export function world(canvas, radar, choose, visit) {
       return;
     }
     if (skyRay.onBoard) return land();
+    if (journey.tap(x, y, project)) return;
     if (festival.head && parade.current?.until > t) {
       const head = project(festival.head);
       if (head.depth < 1 && Math.hypot(head.x - x, head.y - y) < 37) return interact('parade');
@@ -355,6 +370,7 @@ export function world(canvas, radar, choose, visit) {
           title: event.leader === player ? 'Send skyward' : 'Lead the parade',
         };
       }
+      near = journey.approach(p, t) ?? near;
       if (player.job?.duet.start != null) near = player.job.peer;
     } else if (exploring && !spirits.near && spirits.actors.has(target.agent?.id)) {
       near = { title: 'Glide to Echo Grove', action: 'join', filter: target.agent.id };
@@ -398,11 +414,13 @@ export function world(canvas, radar, choose, visit) {
       );
       waypoint.scale.setScalar(1 + 0.13 * Math.sin(t * 7));
     }
+    const fishing = exploring && target === player && !moving && journey.fishing;
+    if (fishing) player.root.rotation.y = Math.atan2(fishing.x - p.x, fishing.z - p.z);
     player.pose(
       reduced ? 0 : t,
       moving ? 1 : 0,
       null,
-      moving ? 'run' : !reduced && t < helpingUntil ? 'deliver' : null,
+      moving ? 'run' : fishing ? 'deliver' : !reduced && t < helpingUntil ? 'deliver' : null,
     );
   }
   function aim(dt) {
@@ -544,6 +562,16 @@ export function world(canvas, radar, choose, visit) {
     tree(time, focus);
     wilds(time, focus, dark, overview);
     stations(time);
+    journey.draw(
+      t,
+      dt,
+      player.root.position,
+      focus,
+      project,
+      overview,
+      ritual || target !== player,
+      !!flight || skyRay.onBoard,
+    );
     festival.update(parade.current, t, dt, overview || ritual || !!flight || skyRay.onBoard, focus);
     garden.draw(time, focus, overview || ritual);
     sky.update(time, dark, camera, focus, renderer, flight || overview || ritual || skyRay.onBoard);

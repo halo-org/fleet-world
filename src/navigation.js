@@ -1,4 +1,4 @@
-import { radius, province } from './ranges.js';
+import { radius, province, frontier } from './ranges.js';
 const diameter = 4 * radius + 8;
 export const realms = [
   { x: 0, z: 0, name: 'Hearthbay', color: '#8bc566', icon: '✦' },
@@ -8,6 +8,8 @@ export const realms = [
   { x: 0, z: 40, name: 'Moonwell', filter: 'snoozed', color: '#68d4cc', icon: '☾' },
 ];
 export function realmAt(p) {
+  const site = frontier(p.x, p.z);
+  if (Math.hypot(p.x - site.x, p.z - site.z) < 62) return site;
   if (Math.hypot(p.x, p.z) > 70) return province(p.x, p.z);
   return realms.find((r) => (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 256);
 }

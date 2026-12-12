@@ -1,6 +1,6 @@
 import { grove } from './grove.js';
 import { realms, realmAt } from './navigation.js';
-import { ranges, radius } from './ranges.js';
+import { ranges, radius, frontiers } from './ranges.js';
 import { colors, labels, state } from './fleet.js';
 import { node, button } from './ui.js';
 
@@ -24,7 +24,7 @@ export function atlas(radar, travel, archive) {
   const here = node('span', null, 'your-position');
   here.ariaLabel = 'You';
   layer.append(here, scaleButton);
-  for (const r of [...realms, grove, ...ranges]) {
+  for (const r of [...realms, grove, ...ranges, ...frontiers]) {
     const pin = button(null, r === grove ? archive : () => travel(r), 'glass destination');
     const name = node('strong', r.name),
       hint = node('small');
@@ -36,8 +36,9 @@ export function atlas(radar, travel, archive) {
   function sync(list) {
     for (const [r, { hint }] of pins) {
       const count = list.filter((a) => state(a) === r.filter).length;
-      hint.textContent =
-        r === grove
+      hint.textContent = frontiers.includes(r)
+        ? r.pet
+        : r === grove
           ? 'Past crews'
           : r.filter
             ? `${labels[r.filter]} · ${count}`
@@ -60,10 +61,17 @@ export function atlas(radar, travel, archive) {
     const away = Math.hypot(player.x, player.z) > 56;
     if (overview) {
       scaleButton.textContent = wide ? 'Valley' : 'World';
+      layer.classList.toggle('wide', wide);
       for (const [r, { pin }] of pins) {
-        pin.hidden = r !== realms[0] && ranges.includes(r) !== wide;
+        pin.hidden = r !== realms[0] && (ranges.includes(r) || frontiers.includes(r)) !== wide;
         if (pin.hidden) continue;
-        place(pin, r === grove ? { x: -33, z: 29 } : r, project);
+        const anchor = wide
+          ? {
+              x: Math.abs(r.x) > 60 ? Math.sign(r.x) * 174 : 0,
+              z: Math.abs(r.z) > 60 ? Math.sign(r.z) * 151 : 0,
+            }
+          : r;
+        place(pin, r === grove ? { x: -33, z: 29 } : anchor, project);
       }
       here.hidden = away && !wide;
       place(here, player, project);
@@ -92,7 +100,7 @@ export function atlas(radar, travel, archive) {
     ctx.fillStyle = '#a67853';
     ctx.fillRect(-40, -1.8, 80, 3.6);
     ctx.fillRect(-1.8, -40, 3.6, 80);
-    for (const r of away ? ranges : realms) dot(r.x, r.z, 3 * unit, r.color);
+    for (const r of away ? [...ranges, ...frontiers] : realms) dot(r.x, r.z, 3 * unit, r.color);
     dot(grove.x, grove.z, 3, grove.color);
     for (const a of actors.values()) {
       const p = a.root.position,

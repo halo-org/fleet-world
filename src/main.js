@@ -205,6 +205,10 @@ function guide() {
       'Meet the glowing echoes of past crews beneath the lantern tree. Tap one to read its messages, or the trunk to find a specific lead. Use Crew in a conversation to bring that lead’s own past couriers here.',
     ],
     [
+      'Wild companions',
+      'Open Map → World and explore the four corners. Echo the notes at Chimes. Catch three gusts in Skyloom’s hoop. Wait for ripples and reel in at Tideglass. In Emberfall each hearth flips its neighbors too. Befriend a guardian to take it traveling. Return to its home to call it again.',
+    ],
+    [
       'Wind bells',
       'Follow the flocks out of the valley. Ring a highland bell to call down messenger birds. Tap a bird to talk to its agent. Ring again for the next flock.',
     ],

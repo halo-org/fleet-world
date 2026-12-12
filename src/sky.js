@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { random } from './sculpt.js';
+import { radius } from './ranges.js';
 
 const vertexShader = `
 varying vec3 p;
@@ -47,7 +48,7 @@ export function atmosphere(scene, small) {
   c+=smoothstep(.8,.91,streak)*smoothstep(.45,.73,swell);
   c=mix(c,vec3(.67,.92,1.),smoothstep(39.,105.,distance(p,cameraPosition))*(1.-step(160.,cameraPosition.y))*smoothstep(14.,44.,d));
   float chart=smoothstep(120.,180.,cameraPosition.y);
-  c=mix(c,vec3(.035,.21,.32)+swell*.04,chart*smoothstep(163.,221.,length(uv)));
+  c=mix(c,vec3(.035,.21,.32)+swell*.04,chart*smoothstep(${radius - 5}.,${radius + 53}.,length(uv)));
   gl_FragColor=vec4(c*mix(vec3(1.),vec3(.055,.10,.25),night),1.);
  `),
   );

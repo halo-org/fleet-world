@@ -1,5 +1,5 @@
 import { Sculpt } from './sculpt.js';
-import { ranges, radius } from './ranges.js';
+import { ranges, radius, frontiers } from './ranges.js';
 import { realms } from './navigation.js';
 
 export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) {
@@ -53,7 +53,7 @@ export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) 
       x = extent * 2 * ((e.clientX - rect.left) / rect.width - 0.5),
       z = extent * 2 * ((e.clientY - rect.top) / rect.height - 0.5);
     fly(
-      (extent > radius ? [...realms, ...ranges] : realms).reduce((best, r) =>
+      (extent > radius ? [...realms, ...ranges, ...frontiers] : realms).reduce((best, r) =>
         Math.hypot(x - r.x, z - r.z) < Math.hypot(x - best.x, z - best.z) ? r : best,
       ),
     );
@@ -68,6 +68,7 @@ export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) 
     if (document.body.classList.contains('open') || e.ctrlKey || e.metaKey || e.altKey) return;
     keys.add(e.code);
     if (e.code === 'KeyE' && !e.repeat) interact();
+    if (e.code === 'KeyR' && !e.repeat) visit('replay');
     if (e.code === 'KeyC' && !e.repeat) visit('call');
     if (e.code === 'Escape') map(false);
   });
