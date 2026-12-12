@@ -63,10 +63,21 @@ export function atmosphere(scene, small) {
   vec2 uv=v.xz/max(.045,v.y+.08);
   float clouds=n(uv*1.2+t*.036)*.55+n(uv*2.3)*.33+n(uv*5.)*.12;
   c=mix(c,vec3(1.,.97,.91),smoothstep(.52,.66,clouds)*smoothstep(.01,.16,v.y));
-  float sun=distance(v,normalize(vec3(-.46,.21,-.87)));
-  vec3 dusk=vec3(.012,.021,.09)+.19*c+vec3(.08,.44,.38)*smoothstep(.42,.72,n(vec2(v.x*5.+t*.07,v.z*3.)))*smoothstep(.025,.28,v.y);
-  dusk+=step(.997,hash(floor(v.xy*200.)))*smoothstep(.02,.12,v.y);
-  c=mix(c,dusk,night)+vec3(1.,.84,.58)*(.18*exp(-sun*5.)+1.-smoothstep(.046,.051,sun));
+  float sun=distance(v,normalize(vec3(-.26,.24,-.94)));
+  if(night>.5){
+    vec2 stars=v.xy*178.;
+    float glint=hash(floor(stars));
+    float dots=step(.992,glint)*(1.-smoothstep(.03,.34,length(fract(stars)-.5)));
+    float az=atan(v.x,v.z);
+    float aurora=v.y-.25-.075*sin(az*7.+t*.21)-.05*sin(az*15.-t*.14);
+    float fold=n(vec2(az*21.+t*.41,v.y*1.7));
+    float curtain=exp(-abs(aurora)*7.)*smoothstep(-.065,0.,aurora);
+    vec3 polar=mix(vec3(.03,.72,.58),vec3(.38,.16,.68),smoothstep(.0,.27,aurora));
+    c=vec3(.009,.021,.085)+.076*c+polar*curtain*(.28+.72*fold);
+    c+=dots*smoothstep(.02,.14,v.y)*(.76+.24*sin(t*1.9+glint*5000.));
+  }
+  vec3 halo=mix(vec3(1.,.78,.45),vec3(.56,.85,1.),night);
+  c+=halo*(.33*exp(-sun*6.)+1.-smoothstep(.044,.046,sun));
   gl_FragColor=vec4(c,1.);
  `,
       T.BackSide,
@@ -124,9 +135,17 @@ export function atmosphere(scene, small) {
     `
  vec2 uv=vec2(p.x,p.y-2.24);
  float l=length(uv);
- float s=sin(l*22.-t*3.+n(uv*4.+t*.4)*4.);
- vec3 c=mix(vec3(.23,.05,.83),vec3(.06,.97,1.),.5+.35*s);
- gl_FragColor=vec4(c+pow(l*.9,5.)+.28,1.);
+ float a=atan(uv.y,uv.x)+l*4.1-t*.74;
+ vec2 flow=vec2(cos(a),sin(a))*l;
+ float cloud=n(flow*4.+t*.19);
+ float rays=sin(a*4.+cloud*3.)*.5+.5;
+ vec3 c=mix(vec3(.032,.008,.26),vec3(.19,.12,.71),cloud);
+ c+=vec3(.03,.66,.98)*pow(rays,3.)*l;
+ c+=vec3(.12,.87,.95)*smoothstep(.73,1.13,l);
+ float star=hash(floor(flow*21.));
+ c+=smoothstep(.984,.998,star)*(1.-smoothstep(.06,.36,length(fract(flow*21.)-.5)));
+ c+=vec3(.93,.77,.58)*exp(-l*6.);
+ gl_FragColor=vec4(c,1.);
  `,
     T.DoubleSide,
   );

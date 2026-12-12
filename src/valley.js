@@ -3,7 +3,8 @@ import { grove } from './grove.js';
 import { Sculpt, random } from './sculpt.js';
 
 const { sin, cos, hypot, abs, min, max } = Math;
-import { blend, ridge, radius } from './ranges.js';
+import { blend, ridge } from './ranges.js';
+import { divide, weather } from './horizon.js';
 import { highlands, tint } from './highlands.js';
 function clearing(x, z) {
   const a = abs(x),
@@ -207,21 +208,11 @@ export function valley(scene, paths, small) {
   }
   for (let x = -48; x <= 48; x += 24) for (let z = -48; z <= 48; z += 24) patch(x, z);
   const outer = highlands(scene, paths, height, small);
-  const peaks = new Sculpt();
-  for (let j = 0; j < 78; j++) {
-    const a = 2.4 * j,
-      k = radius + 26 + r() * 28,
-      x = k * sin(a),
-      z = k * cos(a),
-      h = 14 + r() * 32,
-      w = 14 + r() * 14;
-    peaks.drum('#608da1', x, h * 0.44 - 2, z, w, h, 1.3, 9, 0, a);
-    peaks.drum('#e3fcff', x, h * 0.79 - 2, z, w * 0.306 + 1.2, h * 0.33, 1.35, 9, 0, a);
-    peaks.orb('#397e74', x * 0.94, 0, z * 0.94, w * 0.85, h * 0.33, w * 0.85, 0, 1);
-  }
-  const ridges = peaks.mesh(scene);
-  ridges.castShadow = false;
+  const ridges = divide(scene, night),
+    drift = weather(scene, small);
   return (t, p, dark, map) => {
+    ridges.visible = !map;
+    drift(t, p, dark, map);
     outer(p, map);
     time.value = t;
     night.value = +dark;

@@ -5,7 +5,7 @@ import { height } from './valley.js';
 
 // A continuous high road. Pause at a roost or stay aboard for another circuit.
 export const roosts = [
-  { x: 1.24, z: 6.2, name: 'Hearthbay' },
+  { x: 1.62, z: 6.06, name: 'Hearthbay' },
   ...ranges.map((r) => ({ x: r.x + 4.1, z: r.z + 10, name: r.name })),
 ];
 const [home, north, west, east, south] = roosts;
@@ -133,7 +133,7 @@ export function skyway(scene, reduced) {
         0.17,
       );
   }
-  perch.mesh(scene);
+  perch.mesh(scene, 0, 0, 0, portrait);
   trim.mesh(scene, 0, 0, 0, glow);
   const hitch = { title: 'Ride the sky ray', action: 'ride', x: home.x, z: home.z, y: 0 };
   let origin = home,
@@ -160,7 +160,7 @@ export function skyway(scene, reduced) {
       Object.assign(hitch, { x: origin.x, y: height(origin.x, origin.z), z: origin.z });
       root.scale.setScalar(0.34);
       root.position.set(hitch.x, hitch.y + 1.48 + 0.21 * Math.sin(t * 1.76), hitch.z);
-      root.rotation.set(0.08, 0.27 * Math.sin(t), 0.09 * Math.cos(t * 1.5));
+      root.rotation.set(0.08, -0.68 + 0.19 * Math.sin(t), 0.064 * Math.cos(t * 1.5));
       ray.animate(t);
       return;
     }

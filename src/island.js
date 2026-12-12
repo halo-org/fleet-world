@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { blossoms } from './blossoms.js';
 import { Sculpt, random, glow } from './sculpt.js';
 const wood = '#88472e',
   trim = '#543244',
@@ -174,17 +175,22 @@ export function island(scene, paths, portal, small) {
     g.fillStyle = '#17484744';
     g.fill();
   };
+  const cherry = blossoms(scene, small, portal.uniforms);
   function tree(x, z, h, blossom) {
     s.drum(wood, x, h * 0.24, z, 0.32, h * 0.48, 0.14, 7);
     if (blossom) {
       for (let j = 0; j < 9; j++) {
         const a = j * 2.4,
           k = h * (0.12 + 0.2 * r());
+        const u = x + k * Math.cos(a),
+          v = z + k * Math.sin(a),
+          y = h * 0.56 + h * r() * 0.33;
+        cherry.branch(u, y, v, h * 0.31);
         s.orb(
-          ['#f87097', '#ff9caa', '#ffd1bf'][j % 3],
-          x + k * Math.cos(a),
-          h * 0.56 + h * r() * 0.33,
-          z + k * Math.sin(a),
+          ['#db4a77', '#fc8f9c', '#ffbfaf'][j % 3],
+          u,
+          y,
+          v,
           h * 0.31,
           h * 0.28,
           h * 0.31,
@@ -232,6 +238,7 @@ export function island(scene, paths, portal, small) {
     paths.block(x, z, 1.17);
     shadow(x, z, 1.8);
   }
+  cherry.bloom();
   for (const { x, z, action } of places) {
     paths.block(x, z, 2.54);
     shadow(x, z, 2.55);
@@ -270,11 +277,12 @@ export function island(scene, paths, portal, small) {
     const a = (i * tau) / 28;
     s.box('#f7e2b5', 3.57 * Math.cos(a), 0.021, 3.57 * Math.sin(a), 0.33, 0.036, 0.74, 0, -a);
   }
+  const floor = g.getImageData(0, 0, 1024, 1024).data;
   for (let i = 0; i < (small ? 740 : 1300); i++) {
     const x = r() * 31 - 15.5,
       z = r() * 31 - 15.5;
     if (x * x + z * z > 237 || Math.min(Math.abs(x), Math.abs(z)) < 1.65) continue;
-    if (g.getImageData(Math.floor(x * 32 + 512), Math.floor(z * 32 + 512), 1, 1).data[0] > 185) {
+    if (floor[4 * (Math.floor(x * 32 + 512) + 1024 * Math.floor(z * 32 + 512))] > 185) {
       if (i % 5 === 0) s.orb('#efbe80', x, 0.008, z, 0.13, 0.025, 0.08);
       continue;
     }
