@@ -15,4 +15,12 @@ Tap to walk around obstacles. Drag to orbit, pinch or scroll to zoom. Use WASD o
 
 ## Deployment
 
-Main builds and smoke-tests a container, publishes `ghcr.io/halo-org/fleet-world:<commit>` and copies that image to the Fly registry for `jc-fleet-world`. The app must exist. Set an app-scoped deploy token as the GitHub Actions secret `FLY_API_TOKEN` and set `FLEET_API_URL` on the Fly app to the address of your authenticated backend, reachable from Fly. Without that setting the proxy targets loopback and the app displays Offline. Do not set a shared Fleet admin token on the client. `/health` checks the client process, not upstream connectivity.
+Pushes to `main` build and smoke-test a Docker image and publish it to GHCR, tagged with the full Git commit ID. Deploy it anywhere you can run a Linux amd64 container:
+
+```sh
+docker run --rm -p 127.0.0.1:3000:3000 \
+  -e FLEET_API_URL=https://fleet.example.org \
+  ghcr.io/halo-org/fleet-world:<commit>
+```
+
+Replace `<commit>` with the full hash and use a backend reachable from the container. Or build locally with `docker build -t fleet-world .`. Put an HTTPS proxy in front of port 3000, forward the original Host and `X-Forwarded-Proto`, and disable response buffering for event streams. Do not set a shared Fleet admin token on the client. `/health` checks the client process, not upstream connectivity.
