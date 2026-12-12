@@ -12,14 +12,16 @@ import {
   X,
 } from 'lucide';
 import { world } from './world.js';
-import { Fleet, request, write, colors, labels, title, state, id } from './fleet.js';
+import { Fleet, request, colors, labels, title, state } from './fleet.js';
+import { chat } from './chat.js';
+import { manage } from './actions.js';
+import { summon } from './summon.js';
+import { node, button, row } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector('dialog'),
   section = document.querySelector('section');
-import { chat } from './chat.js';
-import { manage, roleFields } from './actions.js';
-import { node, button, row } from './ui.js';
+
 let controller, refresh;
 function open(name) {
   controller?.abort();
@@ -59,13 +61,19 @@ function warn(err) {
 }
 const fleet = new Fleet();
 let game,
+  arrival,
   demo = false;
 function visible() {
   return [...fleet.agents.values()].filter((a) => a.state !== 'ended' && a.inbox !== 'settled');
 }
 function update() {
   const list = visible();
-  game?.sync(list, fleet.selected);
+  game?.sync(list, arrival ?? fleet.selected);
+  if (arrival && fleet.agents.has(arrival)) {
+    game?.summon(arrival);
+    game?.locate(arrival);
+    arrival = null;
+  }
   const stats = [];
   for (const key of ['busy', 'pending', 'stalled', 'snoozed']) {
     const count = list.filter((a) => state(a) === key).length;
@@ -189,6 +197,10 @@ function signIn() {
   $('connection').textContent = 'Sign in';
   $('brand').onclick = signIn;
   if (dialog.open && dialog.querySelector('input[type=password]')) return;
+  fleet.agents.clear();
+  fleet.journal = [];
+  refresh = null;
+  update();
   open('Connect to Fleet');
   const form = node('form'),
     token = node('input'),
@@ -211,96 +223,6 @@ function signIn() {
     form,
     button('Explore demo island', () => location.assign('/?demo')),
   );
-}
-function summon() {
-  const signal = open('Summon agent');
-  const role = node('select'),
-    text = node('textarea'),
-    name = node('input'),
-    form = node('form'),
-    submit = node('button', 'Summon', 'gold');
-  role.ariaLabel = 'Role';
-  text.placeholder = 'Your first message…';
-  name.placeholder = 'Name (optional)';
-  name.maxLength = 100;
-  text.required = true;
-  submit.disabled = true;
-  const fields = node('div', null, 'stack');
-  let parameters = () => ({});
-  form.append(role, fields, name, text, submit);
-  section.append(form);
-  const options = demo
-    ? Promise.resolve({ data: sampleRoles.map((name) => ({ name })) })
-    : request('/roles', { signal });
-  options
-    .then(({ data }) => {
-      for (const r of data)
-        if (!r.hidden && !r.error) role.add(new Option(r.title || r.name, r.name));
-      role.onchange = () => {
-        parameters = roleFields(
-          data.find((r) => r.name === role.value),
-          fields,
-        );
-      };
-      role.onchange();
-      submit.disabled = !role.value;
-      if (!role.value) form.prepend(node('p', 'No available roles.'));
-    })
-    .catch((e) => {
-      if (!signal.aborted) warn(e);
-    });
-  let op;
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    let values;
-    try {
-      values = parameters();
-    } catch (e) {
-      warn(e);
-      return;
-    }
-    submit.disabled = true;
-    op ??= {
-      path: '/agents',
-      body: {
-        id: id(),
-        role: role.value,
-        title:
-          Array.from(
-            (name.value.trim() || text.value)
-              .toWellFormed()
-              .replace(/[\s\p{Cc}]+/gu, ' ')
-              .trim(),
-          )
-            .slice(0, 100)
-            .join('')
-            .trimEnd() || role.value,
-        parameters: values,
-        message: { id: id(), content: [{ type: 'text', text: text.value }], mode: 'steer' },
-      },
-    };
-    for (const el of form.elements) el.disabled = true;
-    try {
-      if (demo)
-        fleet.apply({ agents: [{ ...op.body, version: '1', inbox: 'busy', since: Date.now() }] });
-      else await write(op);
-      if (!signal.aborted) {
-        dialog.close();
-        setTimeout(() => {
-          game?.summon(op.body.id);
-          game?.locate(op.body.id);
-        }, 500);
-      }
-    } catch (err) {
-      if (err.status < 500) {
-        op = null;
-        for (const el of form.elements) el.disabled = false;
-      } else submit.textContent = 'Retry unconfirmed summon';
-      if (!signal.aborted) warn(err);
-    } finally {
-      submit.disabled = false;
-    }
-  };
 }
 function inspect(id) {
   const a = fleet.agents.get(id);
@@ -369,12 +291,28 @@ function inspect(id) {
     if (current) dialog.querySelector('h2').textContent = title(current);
     const count = [...fleet.agents.values()].filter((b) => b.parent?.agent === id).length;
     familyBtn.textContent = count ? 'Family · ' + count : 'Family';
+    if (fleet.removed.has(id)) {
+      dialog.close();
+      sessionStorage.removeItem(`draft/${demo ? 'demo' : 'live'}/${id}`);
+    }
   };
   refresh();
   const thread = chat({ a, section, signal, warn, demo, game, fleet });
 }
 const actions = {
-  summon,
+  summon: () =>
+    summon({
+      signal: open('Summon agent'),
+      section,
+      dialog,
+      demoRoles: demo ? sampleRoles : null,
+      fleet,
+      warn,
+      arrive(id) {
+        arrival = id;
+        update();
+      },
+    }),
   roster,
   log,
   help: guide,
@@ -434,8 +372,10 @@ else {
     if (lifetime.signal.aborted) return;
     try {
       await fleet.follow(lifetime.signal, (online) => {
-        if (!lifetime.signal.aborted)
+        if (!lifetime.signal.aborted) {
           $('connection').textContent = online ? 'Live' : 'Reconnecting';
+          if (online && dialog.querySelector('h2').textContent === 'Fleet offline') dialog.close();
+        }
       });
     } catch (e) {
       if (lifetime.signal.aborted) return;

@@ -1,5 +1,5 @@
 import { node, button, detail, row } from './ui.js';
-import { id, state, title, write } from './fleet.js';
+import { title, write } from './fleet.js';
 
 export function manage({ fleet, a, thread, open, inspect, section, dialog, demo, game, warn }) {
   const signal = open(title(a)),
@@ -152,51 +152,4 @@ export function manage({ fleet, a, thread, open, inspect, section, dialog, demo,
       'danger',
     ),
   );
-}
-
-export function roleFields(role, container) {
-  const fields = [];
-  container.replaceChildren();
-  if (role?.description) container.append(node('small', role.description));
-  for (const [name, p] of Object.entries(role?.parameters || {})) {
-    const s = p.schema || {},
-      kind = s.type,
-      choices = s.enum || (kind === 'boolean' ? [true, false] : null);
-    const label = node('label', p.title || s.title || name),
-      json = !['string', 'number', 'integer'].includes(kind),
-      field = node(choices ? 'select' : json ? 'textarea' : 'input');
-    if (choices) {
-      field.add(new Option('Default', ''));
-      for (const value of choices) field.add(new Option(String(value), JSON.stringify(value)));
-    } else if (kind === 'number' || kind === 'integer') {
-      field.type = 'number';
-      field.step = s.multipleOf ?? (kind === 'integer' ? 1 : 'any');
-      if (s.minimum != null) field.min = s.minimum;
-      if (s.maximum != null) field.max = s.maximum;
-    } else if (s.writeOnly) field.type = 'password';
-    field.placeholder =
-      JSON.stringify(p.default ?? s.default) ?? (json ? 'JSON · optional' : 'Default');
-    label.append(field);
-    if (p.description || s.description) label.append(node('small', p.description || s.description));
-    container.append(label);
-    fields.push([
-      name,
-      () => {
-        try {
-          return choices || json
-            ? JSON.parse(field.value)
-            : kind === 'string'
-              ? field.value
-              : Number(field.value);
-        } catch {
-          throw Error('Check JSON for ' + name);
-        }
-      },
-      field,
-    ]);
-  }
-  return () =>
-    Object.fromEntries(
-      fields.filter(([, read, field]) => field.value !== '').map(([name, read]) => [name, read()]),
-    );
 }
