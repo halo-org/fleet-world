@@ -17,23 +17,9 @@ import { Fleet, request, write, colors, labels, title, state, id } from './fleet
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector('dialog'),
   section = document.querySelector('section');
-function node(tag, text, cls) {
-  const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  if (text != null) el.textContent = text;
-  return el;
-}
-function button(text, doIt, cls) {
-  const b = node('button', text, cls);
-  b.type = 'button';
-  b.onclick = doIt;
-  return b;
-}
-function row(...items) {
-  const div = node('div', null, 'row');
-  div.append(...items);
-  return div;
-}
+import { chat } from './chat.js';
+import { manage, roleFields } from './actions.js';
+import { node, button, row } from './ui.js';
 let controller, refresh;
 function open(name) {
   controller?.abort();
@@ -239,7 +225,9 @@ function summon() {
   name.maxLength = 100;
   text.required = true;
   submit.disabled = true;
-  form.append(role, name, text, submit);
+  const fields = node('div', null, 'stack');
+  let parameters = () => ({});
+  form.append(role, fields, name, text, submit);
   section.append(form);
   const options = demo
     ? Promise.resolve({ data: sampleRoles.map((name) => ({ name })) })
@@ -248,6 +236,13 @@ function summon() {
     .then(({ data }) => {
       for (const r of data)
         if (!r.hidden && !r.error) role.add(new Option(r.title || r.name, r.name));
+      role.onchange = () => {
+        parameters = roleFields(
+          data.find((r) => r.name === role.value),
+          fields,
+        );
+      };
+      role.onchange();
       submit.disabled = !role.value;
       if (!role.value) form.prepend(node('p', 'No available roles.'));
     })
@@ -257,6 +252,13 @@ function summon() {
   let op;
   form.onsubmit = async (e) => {
     e.preventDefault();
+    let values;
+    try {
+      values = parameters();
+    } catch (e) {
+      warn(e);
+      return;
+    }
     submit.disabled = true;
     op ??= {
       path: '/agents',
@@ -273,7 +275,7 @@ function summon() {
             .slice(0, 100)
             .join('')
             .trimEnd() || role.value,
-        parameters: {},
+        parameters: values,
         message: { id: id(), content: [{ type: 'text', text: text.value }], mode: 'steer' },
       },
     };
@@ -309,47 +311,67 @@ function inspect(id) {
   game?.locate(id);
   const status = node('p'),
     family = node('div', null, 'list');
-  section.append(
-    status,
-    button('Walk to agent', () => {
+  const familyBtn = button('Family', () => {
+    const groupSignal = open('Family');
+    section.append(
+      button('Back to ' + title(a), () => inspect(id)),
+      family,
+    );
+    refresh = () =>
+      family.replaceChildren(
+        ...[...fleet.agents.values()]
+          .filter((b) => b.id === a.parent?.agent || b.parent?.agent === id)
+          .map(card),
+      );
+    refresh();
+    if (!demo)
+      fleet
+        .scan('parent=' + id, groupSignal)
+        .then(() => {
+          if (!groupSignal.aborted) refresh();
+        })
+        .catch((e) => {
+          if (!groupSignal.aborted) warn(e);
+        });
+  });
+  const commands = row(
+    button('Visit', () => {
       game?.travel(id);
       dialog.close();
     }),
-    family,
+    familyBtn,
   );
+  if (!a.parent)
+    commands.append(
+      button('Actions', () => {
+        const current = fleet.agents.get(id);
+        if (current)
+          manage({
+            a: current,
+            thread: thread(),
+            fleet,
+            open,
+            section,
+            dialog,
+            inspect,
+            demo,
+            game,
+            warn,
+          });
+      }),
+    );
+  section.append(status, commands);
   refresh = () => {
     const current = fleet.agents.get(id);
     status.textContent = current
       ? `${current.role} · ${labels[state(current)]}`
       : 'No longer on the island';
-    family.replaceChildren(
-      ...[...fleet.agents.values()]
-        .filter((b) => b.id === a.parent?.agent || b.parent?.agent === id)
-        .map(card),
-    );
+    if (current) dialog.querySelector('h2').textContent = title(current);
+    const count = [...fleet.agents.values()].filter((b) => b.parent?.agent === id).length;
+    familyBtn.textContent = count ? 'Family · ' + count : 'Family';
   };
   refresh();
-  if (!demo)
-    request(`/agents/${id}/events?direction=backward&limit=50`, { signal })
-      .then(({ data }) => {
-        for (const { payload } of data.reverse()) {
-          const blocks =
-            payload?.type === 'input'
-              ? payload.content
-              : payload?.type === 'model_response'
-                ? payload.output
-                : [];
-          for (const block of blocks)
-            if (block.type === 'text')
-              section.append(
-                node('small', payload.type === 'input' ? 'You' : a.role),
-                node('p', block.text),
-              );
-        }
-      })
-      .catch((e) => {
-        if (!signal.aborted) warn(e);
-      });
+  const thread = chat({ a, section, signal, warn, demo, game, fleet });
 }
 const actions = {
   summon,
