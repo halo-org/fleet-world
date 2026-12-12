@@ -16,6 +16,7 @@ import {
 } from 'lucide';
 import { world } from './world.js';
 import { Fleet, request, colors, labels, title, state } from './fleet.js';
+import { memories, recall } from './echoes.js';
 import { crewView } from './assignments.js';
 import { chat } from './chat.js';
 import { manage } from './actions.js';
@@ -70,8 +71,40 @@ let game,
 function visible() {
   return [...fleet.agents.values()].filter((a) => a.state !== 'ended' && a.inbox !== 'settled');
 }
+let memoryScan, memoryLead;
+function updateMemories(reset = false) {
+  const visible = memories(fleet.agents, memoryLead);
+  game?.showMemories(visible, reset);
+  $('turn').hidden = visible.length <= 4 || !memoryScan;
+}
+function leaveGrove() {
+  memoryScan?.abort();
+  memoryScan = null;
+  memoryLead = null;
+  $('turn').hidden = true;
+  updateMemories(true);
+}
+async function remember(lead) {
+  memoryScan?.abort();
+  memoryScan = new AbortController();
+  memoryLead = lead;
+  const { signal } = memoryScan;
+  updateMemories(true);
+  if (!demo)
+    try {
+      await recall(fleet, lead, signal);
+    } catch (e) {
+      if (!signal.aborted) warn(e);
+    }
+}
+function meet(lead) {
+  if (dialog.open) dialog.close();
+  game?.meet();
+  remember(lead);
+}
 function update() {
   const list = visible();
+  updateMemories();
   game?.sync(list, arrival ?? fleet.selected);
   if (arrival && fleet.agents.has(arrival)) {
     game?.summon(arrival);
@@ -155,7 +188,7 @@ function guide() {
     ],
     [
       'Echo Grove',
-      'Open Crew in any conversation to see its past assignments. Or visit the lantern tree southwest of Hearthbay and choose a lead. Ended conversations are read-only.',
+      'Meet the glowing echoes of past crews beneath the lantern tree. Tap one to read its messages, or the trunk to find a specific lead. Use Crew in a conversation to bring that lead’s own past couriers here.',
     ],
     [
       'Travel',
@@ -164,6 +197,7 @@ function guide() {
   ])
     section.append(node('h3', name), node('p', text));
   section.append(
+    button('Find past assignments', () => roster('', true)),
     button('Find an agent', () => roster()),
     button(demo ? 'Connect to Fleet' : 'Sign out', async () => {
       try {
@@ -177,6 +211,7 @@ function guide() {
 }
 function signIn() {
   lifetime.abort();
+  leaveGrove();
   $('connection').textContent = 'Sign in';
   $('connection').hidden = false;
   $('connection').onclick = signIn;
@@ -212,7 +247,17 @@ function showCrew(id) {
   if (!lead) return;
   const signal = open('Crew');
   fleet.selected = id;
-  refresh = crewView({ fleet, lead, signal, section, demo, inspect, card: (a) => card(a), warn });
+  refresh = crewView({
+    fleet,
+    lead,
+    signal,
+    section,
+    demo,
+    inspect,
+    card: (a) => card(a),
+    warn,
+    meet: game ? meet : null,
+  });
 }
 function inspect(id) {
   const a = fleet.agents.get(id);
@@ -321,6 +366,12 @@ const actions = {
     }
   },
   archive: () => roster('', true),
+  meet,
+  recall: () => {
+    if (!memoryScan) remember();
+  },
+  leaveGrove,
+  turn: () => game?.nextMemories(),
   guide,
   find: () => roster(),
   center: () => game?.home(),
@@ -391,6 +442,16 @@ function sample() {
       parent: { agent: i === 2 ? '10' : '1' },
       version: '1',
       since: Date.now() - 86400000 * (i + 1),
+    })),
+  });
+  fleet.apply({
+    agents: ['Fern', 'River', 'Maple', 'Rue'].map((name, i) => ({
+      id: String(i + 15),
+      role: sampleRoles[i],
+      title: name,
+      inbox: 'settled',
+      version: '1',
+      since: Date.now() - (i + 4) * 86400000,
     })),
   });
   setInterval(() => {

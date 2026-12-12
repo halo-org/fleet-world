@@ -6,12 +6,13 @@ export function pastAssignments(id, from) {
   return from ? path + '&from=' + encodeURIComponent(from) : path;
 }
 
-export function crewView({ fleet, lead, signal, section, demo, inspect, card, warn }) {
+export function crewView({ fleet, lead, signal, section, demo, inspect, card, warn, meet }) {
   const id = lead.id,
     live = node('div', null, 'list'),
     past = node('div', null, 'list'),
     more = button('Earlier assignments', load),
     search = node('input');
+  const visit = button('✧  Meet past crew', () => meet(id));
   search.type = 'search';
   search.placeholder = 'Search loaded assignments';
   search.ariaLabel = search.placeholder;
@@ -19,6 +20,7 @@ export function crewView({ fleet, lead, signal, section, demo, inspect, card, wa
     button('‹ ' + title(lead), () => inspect(id)),
     live,
     node('h3', 'Past assignments'),
+    visit,
     search,
     past,
     more,
@@ -37,6 +39,7 @@ export function crewView({ fleet, lead, signal, section, demo, inspect, card, wa
     live.replaceChildren();
     if (boss) live.append(node('small', 'Reports to'), card(boss));
     if (active.length) live.append(node('small', 'Direct reports'), ...active.map(card));
+    visit.hidden = !meet || !ended.length;
     search.hidden = !search.value && ended.length < 6;
     const match = search.value.toLowerCase();
     past.replaceChildren(

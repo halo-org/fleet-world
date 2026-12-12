@@ -201,6 +201,29 @@ dialog,
   margin-right: 6px;
   box-shadow: 0 0 8px var(--tone);
 }
+.tag[data-state='echo'] {
+  color: #ffe7ff;
+  background: #372756e8;
+  border-color: #eabfff;
+  box-shadow: 0 0 11px #bd85ff89;
+}
+.tag[data-state='echo']:before {
+  border-radius: 0;
+  rotate: 45deg;
+  background: #eabfff;
+}
+#turn {
+  position: absolute;
+  bottom: calc(var(--bottom) + 96px);
+  left: 50%;
+  translate: -50%;
+  color: #ebccff;
+  white-space: nowrap;
+}
+.overview #turn,
+#game:has(#turn:not([hidden])) :is(.zone, #near) {
+  display: none;
+}
 .tag[data-state='stalled']:before {
   animation: ping 0.85s alternate infinite;
 }

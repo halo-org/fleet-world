@@ -11,6 +11,7 @@ import { radius, ranges, blend } from './ranges.js';
 import { monuments } from './monuments.js';
 import { atlas } from './atlas.js';
 import { controls, glider } from './controls.js';
+import { echoes } from './echoes.js';
 import { crew, walk } from './crew.js';
 import { title } from './fleet.js';
 import { dispose, Sculpt, glow, sightDepth } from './sculpt.js';
@@ -57,10 +58,11 @@ export function world(canvas, radar, choose, visit) {
     ray = new T.Raycaster(),
     ground = new T.Plane(new T.Vector3(0, 1, 0), 0),
     v = new T.Vector3();
-  const chart = atlas(radar, fly, () => {
-      map(false);
-      visit('archive');
-    }),
+  const spirits = echoes(scene, choose, reduced);
+  function travelers() {
+    return [...actors.values(), ...spirits.actors.values()];
+  }
+  const chart = atlas(radar, fly, () => visit('meet')),
     input = controls(canvas, radar, { tap, walk: steer, visit, choose, fly, map });
   let ritual = false,
     guest,
@@ -137,17 +139,18 @@ export function world(canvas, radar, choose, visit) {
   stop.onclick = endFollow;
   function locate(id) {
     if (following?.agent.id !== id) endFollow();
-    target = actors.get(id) || player;
+    target = actors.get(id) || spirits.actors.get(id) || player;
     map(false);
   }
   function fly(to) {
+    if (to !== grove) visit('leaveGrove');
     const p = player.root.position;
     input.reset();
     locate(null);
     route = [];
     const point = paths.landing({
       x: to.x,
-      z: to.z + (ranges.includes(to) ? 13 : to.name ? 3.4 : 0),
+      z: to.z + (ranges.includes(to) ? 13 : to === grove ? 8.4 : to.name ? 3.4 : 0),
     });
     const goal = new T.Vector3(point.x, elevation(point.x, point.z), point.z);
     const length = distance(goal, p);
@@ -178,7 +181,7 @@ export function world(canvas, radar, choose, visit) {
     }
     let best = Infinity,
       closest;
-    for (const m of [...actors.values(), ...sights]) {
+    for (const m of [...travelers(), ...sights]) {
       const p = m.root?.position || m;
       const top = project(p, m.root ? (m.agent.parent ? 1.62 : 2.52) : 4),
         bottom = project(p);
@@ -222,7 +225,7 @@ export function world(canvas, radar, choose, visit) {
       nearest = 3.25;
     const p = player.root.position;
     if (!overview && !flight && !following)
-      for (const m of [...actors.values(), ...sights]) {
+      for (const m of [...travelers(), ...sights]) {
         const d = distance(m.root?.position || m, p);
         if (d < nearest) {
           nearest = d;
@@ -312,7 +315,7 @@ export function world(canvas, radar, choose, visit) {
     const taken = [];
     highlight.visible = false;
     player.root.visible = !ritual;
-    for (const m of actors.values()) {
+    for (const m of travelers()) {
       const p = m.root.position;
       m.root.visible = !ritual && !overview && distance(p, focus) < 34;
       if (m === target) {
@@ -338,6 +341,7 @@ export function world(canvas, radar, choose, visit) {
     }
   }
   let lastMap = -1;
+  let inGrove = false;
   function frame(now) {
     requestAnimationFrame(frame);
     const paused = overview || (document.body.classList.contains('open') && small && !ritual);
@@ -356,6 +360,12 @@ export function world(canvas, radar, choose, visit) {
     }
     move(dt);
     team.update(t, dt, following ? [] : route);
+    spirits.update(t, player.root.position);
+    if (!flight && inGrove !== spirits.near) {
+      inGrove = spirits.near;
+      visit(inGrove ? 'recall' : 'leaveGrove');
+    }
+    if (!target.root.parent) target = player;
     aim(dt);
     if (t - lastMap > 0.12 || radar.hidden !== overview) {
       chart.draw(actors, player.root.position, orbit.yaw, overview, project);
@@ -402,6 +412,16 @@ export function world(canvas, radar, choose, visit) {
       routeAt = 0;
     },
     summon: team.emerge,
+    showMemories(list, reset = false) {
+      spirits.sync(list, reset);
+    },
+    nextMemories() {
+      locate(null);
+      spirits.next();
+    },
+    meet() {
+      fly(grove);
+    },
     gate,
   };
 }
