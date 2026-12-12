@@ -191,6 +191,10 @@ function guide() {
       'Meet the glowing echoes of past crews beneath the lantern tree. Tap one to read its messages, or the trunk to find a specific lead. Use Crew in a conversation to bring that lead’s own past couriers here.',
     ],
     [
+      'Wind bells',
+      'Follow the flocks out of the valley. Ring a highland bell to call down messenger birds. Tap a bird to talk to its agent. Ring again for the next flock.',
+    ],
+    [
       'Flight',
       'Tap the blue sky ray in Hearthbay or the highlands for a circuit of the world. Drag to look around. Tap the landscape to land.',
     ],

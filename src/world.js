@@ -9,13 +9,14 @@ import { workshops } from './work.js';
 import { grove, memoryTree } from './grove.js';
 import { radius, ranges, blend } from './ranges.js';
 import { skyway } from './skyway.js';
+import { bells } from './bells.js';
 import { monuments } from './monuments.js';
 import { atlas } from './atlas.js';
 import { controls, glider } from './controls.js';
 import { echoes } from './echoes.js';
 import { crew, walk } from './crew.js';
 import { title } from './fleet.js';
-import { dispose, Sculpt, glow, sightDepth } from './sculpt.js';
+import { dispose, Sculpt, glow, sightPoint } from './sculpt.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(pointer:coarse), (max-width:760px)').matches;
@@ -35,8 +36,13 @@ export function world(canvas, radar, choose, visit) {
     sites = monuments(scene, paths),
     stations = workshops(scene, paths);
   const tree = memoryTree(scene, paths),
-    skyRay = skyway(scene, reduced);
+    skyRay = skyway(scene, reduced),
+    mail = bells(scene, paths, reduced, choose);
   function interact(name, filter) {
+    if (name === 'ring') {
+      locate(null);
+      return mail.ring(filter);
+    }
     if (name === 'ride') {
       if (skyRay.onBoard) {
         land();
@@ -57,7 +63,7 @@ export function world(canvas, radar, choose, visit) {
     flight.lift = 1.7;
     flight.duration = reduced ? 0.01 : 1.4;
   }
-  const sights = [...places, grove, ...realms.slice(1).map((r) => r.landmark)];
+  const sights = [...places, grove, ...mail.posts, ...realms.slice(1).map((r) => r.landmark)];
   renderer.shadowMap.needsUpdate = true;
   const player = traveler('', '', false),
     wing = glider(player.root),
@@ -83,7 +89,7 @@ export function world(canvas, radar, choose, visit) {
     v = new T.Vector3();
   const spirits = echoes(scene, choose, reduced);
   function travelers() {
-    return [...actors.values(), ...spirits.actors.values()];
+    return [...actors.values(), ...spirits.actors.values(), ...mail.callers.values()];
   }
   const chart = atlas(radar, fly, () => visit('meet')),
     input = controls(canvas, radar, { tap, walk: steer, visit: interact, choose, fly, map });
@@ -163,7 +169,7 @@ export function world(canvas, radar, choose, visit) {
   function locate(id) {
     if (skyRay.onBoard && id) land();
     if (following?.agent.id !== id) endFollow();
-    target = actors.get(id) || spirits.actors.get(id) || player;
+    target = mail.callers.get(id) || actors.get(id) || spirits.actors.get(id) || player;
     map(false);
   }
   function fly(to) {
@@ -213,7 +219,12 @@ export function world(canvas, radar, choose, visit) {
       closest;
     for (const m of [...travelers(), ...sights]) {
       const p = m.root?.position || m;
-      const top = project(p, m.root ? (m.agent.parent ? 1.62 : 2.52) : 4),
+      if (
+        distance(focus, p) > 30 ||
+        (m.action === 'ring' && distance(player.root.position, p) > 30)
+      )
+        continue;
+      const top = project(p, m.tagHeight ?? (m.root ? (m.agent.parent ? 1.62 : 2.52) : 4)),
         bottom = project(p);
       if (top.depth > 1) continue;
       const d = Math.hypot(x - top.x, y - Math.max(top.y, Math.min(bottom.y, y)));
@@ -223,7 +234,7 @@ export function world(canvas, radar, choose, visit) {
       }
     }
     if (closest?.agent) return choose(closest.agent.id);
-    if (closest) return visit(closest.action || 'roster', closest.filter);
+    if (closest) return interact(closest.action || 'roster', closest.filter);
     ray.setFromCamera(new T.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
     if (groundHit(ray.ray, v)) go(v.x, v.z);
   }
@@ -274,6 +285,8 @@ export function world(canvas, radar, choose, visit) {
           near = m;
         }
       }
+    if (!near && !overview && !flight && !following)
+      near = mail.posts.find((o) => distance(p, o) < 9.6);
     if (skyRay.visible && !following && distance(p, skyRay.hitch) < 4.55 && nearest > 1.45)
       near = skyRay.hitch;
     if (keyboard) route = [];
@@ -365,9 +378,14 @@ export function world(canvas, radar, choose, visit) {
         focus.z,
       );
     }
-    sightDepth.value =
-      ritual || overview || flight || skyRay.onBoard ? 0 : camera.position.distanceTo(focus);
     camera.updateMatrixWorld();
+    const sight = sightPoint.value;
+    if (ritual || overview || airborne) sight.setScalar(0);
+    else {
+      sight.copy(focus);
+      sight.y += 1;
+      sight.applyMatrix4(camera.matrixWorldInverse).negate();
+    }
     const taken = [];
     highlight.visible = false;
     player.root.visible = !ritual;
@@ -378,7 +396,7 @@ export function world(canvas, radar, choose, visit) {
         highlight.visible = true;
         highlight.position.set(p.x, p.y + 0.071, p.z);
       }
-      const { x, y, depth } = project(p, m.agent.parent ? 2.02 : 2.87);
+      const { x, y, depth } = project(p, m.tagHeight ?? (m.agent.parent ? 2.02 : 2.87));
       const hide =
         ritual ||
         overview ||
@@ -418,6 +436,7 @@ export function world(canvas, radar, choose, visit) {
     move(dt);
     team.update(t, dt, following ? [] : route);
     spirits.update(t, player.root.position);
+    mail.update(reduced ? 0 : t, dt, player.root.position, overview);
     if (!flight && !skyRay.onBoard && inGrove !== spirits.near) {
       inGrove = spirits.near;
       visit(inGrove ? 'recall' : 'leaveGrove');
@@ -449,6 +468,7 @@ export function world(canvas, radar, choose, visit) {
     sync(list, priority) {
       team.sync(list, priority ?? following?.agent.id);
       chart.sync(list);
+      mail.sync(list);
       if (!target.root.parent) {
         endFollow();
         target = player;
@@ -470,6 +490,7 @@ export function world(canvas, radar, choose, visit) {
       locate(id);
       following = actors.get(id);
       if (!following) return;
+      target = following;
       stop.hidden = false;
       stop.querySelector('span').textContent = 'Following ' + title(following.agent);
       route = [];

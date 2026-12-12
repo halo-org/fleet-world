@@ -39,11 +39,9 @@ export function atlas(radar, travel, archive) {
       hint.textContent =
         r === grove
           ? 'Past crews'
-          : ranges.includes(r)
-            ? ''
-            : r.filter
-              ? `${labels[r.filter]} · ${count}`
-              : 'Guild · ' + list.length;
+          : r.filter
+            ? `${labels[r.filter]} · ${count}`
+            : 'Guild · ' + list.length;
     }
   }
   function dot(x, z, r, color) {

@@ -14,16 +14,16 @@ export const clay = new T.MeshPhongMaterial({
 });
 export const portrait = clay.clone();
 // A soft cutaway keeps the traveler's line of sight clear even beneath a canopy.
-export const sightDepth = { value: 0 };
+export const sightPoint = { value: new T.Vector3() };
 clay.onBeforeCompile = (shader) => {
-  shader.uniforms.sightDepth = sightDepth;
+  shader.uniforms.sightPoint = sightPoint;
   shader.fragmentShader =
-    'uniform float sightDepth;\n' +
+    'uniform vec3 sightPoint;\n' +
     shader.fragmentShader.replace(
       '#include <clipping_planes_fragment>',
       `#include <clipping_planes_fragment>
- if(vViewPosition.z<sightDepth-1.1){
-   vec2 delta=vViewPosition.xy*sightDepth/vViewPosition.z+vec2(0.,.93);
+ if(vViewPosition.z<sightPoint.z-1.1){
+   vec2 delta=vViewPosition.xy*sightPoint.z/vViewPosition.z-sightPoint.xy;
    float fade=smoothstep(1.88,3.65,length(delta));
    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
    if(fade<grain)discard;
