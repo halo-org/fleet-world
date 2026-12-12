@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { Sculpt, glow } from './sculpt.js';
+import { height } from './valley.js';
 import { colors } from './fleet.js';
 
 const gold = '#ffc257',
@@ -213,14 +214,11 @@ export function magic(scene) {
     let prev = from;
     for (const next of route) {
       const steps = Math.ceil(Math.hypot(next.x - prev.x, next.z - prev.z) / 0.58);
-      for (let j = 1; j <= steps; j++)
-        spark(
-          prev.x + ((next.x - prev.x) * j) / steps,
-          0.094,
-          prev.z + ((next.z - prev.z) * j) / steps,
-          0.078,
-          white,
-        );
+      for (let j = 1; j <= steps; j++) {
+        const x = prev.x + ((next.x - prev.x) * j) / steps,
+          z = prev.z + ((next.z - prev.z) * j) / steps;
+        spark(x, height(x, z) + 0.094, z, 0.078, white);
+      }
       prev = next;
     }
     gems.instanceMatrix.needsUpdate = true;

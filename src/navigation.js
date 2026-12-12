@@ -1,5 +1,3 @@
-// Four causeways join the guild to the other islands. The central island also
-// works on its own (before the outer shores are added).
 export const realms = [
   { x: 0, z: 0, name: 'Hearthbay', color: '#8bc566', icon: '✦' },
   { x: -40, z: 0, name: 'Cinderworks', filter: 'busy', color: '#f49b63', icon: '⚒' },
@@ -22,19 +20,20 @@ const neighbors = [
   [-1, -1],
 ];
 export class Paths {
-  blocks = [];
-  islands = false;
+  blocks = new Map();
   grid = new Uint8Array(256 * 256);
   block(x, z, r) {
-    this.blocks.push({ x, z, r });
+    for (let u = Math.floor((x - r) / 4); u <= Math.floor((x + r) / 4); u++)
+      for (let v = Math.floor((z - r) / 4); v <= Math.floor((z + r) / 4); v++) {
+        const k = u * 64 + v;
+        if (!this.blocks.has(k)) this.blocks.set(k, []);
+        this.blocks.get(k).push({ x, z, r });
+      }
   }
   walkable(x, z) {
-    const land =
-      x * x + z * z < 220 ||
-      (this.islands &&
-        ((Math.min(Math.abs(x), Math.abs(z)) <= 1.4 && Math.max(Math.abs(x), Math.abs(z)) < 40) ||
-          realms.some((r) => r.filter && (x - r.x) ** 2 + (z - r.z) ** 2 < 158)));
-    return land && !this.blocks.some((b) => (x - b.x) ** 2 + (z - b.z) ** 2 < b.r * b.r);
+    if (x * x + z * z > 56 * 56) return false;
+    const bucket = this.blocks.get(Math.floor(x / 4) * 64 + Math.floor(z / 4));
+    return !bucket?.some((b) => (x - b.x) ** 2 + (z - b.z) ** 2 < b.r * b.r);
   }
   clear(a, b) {
     const steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) * 4);
@@ -48,29 +47,21 @@ export class Paths {
   route(start, end) {
     if (this.clear(start, end)) return [end];
     if (!this.walkable(end.x, end.z)) {
-      let best = Infinity,
-        near;
-      for (const r of this.islands ? realms : [realms[0]]) {
-        const dx = end.x - r.x,
-          dz = end.z - r.z,
-          scale = Math.min(1, (r.filter ? 12 : 14) / Math.hypot(dx, dz));
-        for (let i = 0; i <= 80; i++) {
-          const x = r.x + dx * scale + Math.cos(i * 2.4) * i * 0.052,
-            z = r.z + dz * scale + Math.sin(i * 2.4) * i * 0.052,
-            d = (x - end.x) ** 2 + (z - end.z) ** 2;
-          if (d < best && this.walkable(x, z)) {
-            near = { x, z };
-            best = d;
-          }
+      const scale = Math.min(1, 55.5 / Math.hypot(end.x, end.z));
+      for (let i = 0; i < 120; i++) {
+        const x = end.x * scale + Math.cos(i * 2.4) * i * 0.056,
+          z = end.z * scale + Math.sin(i * 2.4) * i * 0.056;
+        if (this.walkable(x, z)) {
+          end = { x, z };
+          break;
         }
       }
-      if (near) end = near;
     }
     const dist = (p) => Math.hypot(end.x - p.x, end.z - p.z),
       queue = [start],
       seen = new Set();
     let best = start;
-    while (queue.length) {
+    while (queue.length && seen.size < 4800) {
       const p = queue.pop();
       if (dist(p) < dist(best)) best = p;
       if (dist(best) < 0.42) break;

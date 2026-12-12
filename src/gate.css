@@ -1,3 +1,26 @@
+#unfollow {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  translate: -50%;
+  max-width: min(340px, 45vw);
+  color: var(--gold);
+}
+#unfollow span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.overview #unfollow,
+#game:has(#unfollow:not([hidden])) .zone {
+  display: none;
+}
+@media (max-width: 650px) {
+  #unfollow {
+    bottom: calc(var(--bottom) + 94px);
+    max-width: 72vw;
+  }
+}
 #find {
   display: none;
   position: absolute;

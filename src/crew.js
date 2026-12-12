@@ -2,6 +2,7 @@ import * as T from 'three';
 import { traveler } from './traveler.js';
 import { dispose, hash } from './sculpt.js';
 import { state, labels, title, colors } from './fleet.js';
+import { height } from './valley.js';
 import { activity, magic, beds } from './work.js';
 
 const pads = [
@@ -26,6 +27,7 @@ export function walk(actor, goal, step) {
   actor.root.rotation.y = angle;
   p.x += Math.sin(angle) * move;
   p.z += Math.cos(angle) * move;
+  p.y = height(p.x, p.z);
   return true;
 }
 export function crew(scene, paths, small, choose, player) {

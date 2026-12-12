@@ -1,4 +1,4 @@
-import { Sculpt, glow } from './sculpt.js';
+import { Sculpt } from './sculpt.js';
 import { realms } from './navigation.js';
 
 export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) {
@@ -8,7 +8,7 @@ export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) 
   let drag = false,
     span = 0,
     near;
-  const orbit = { yaw: 0, pitch: 0.66, zoom: 1 };
+  const orbit = { yaw: -0.12, pitch: 0.47, zoom: 0.94 };
   function scale(f) {
     map(false);
     orbit.zoom = Math.max(0.49, Math.min(1.94, orbit.zoom * f));
@@ -73,7 +73,7 @@ export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) 
   return {
     orbit,
     reset() {
-      Object.assign(orbit, { yaw: 0, pitch: 0.66, zoom: 1 });
+      Object.assign(orbit, { yaw: 0, pitch: 0.47, zoom: 0.94 });
     },
     update(next) {
       near = next;

@@ -52,6 +52,15 @@ export function atlas(radar, travel) {
     const scale = 216 / 116;
     ctx.setTransform(scale, 0, 0, scale, 108, 108);
     ctx.clearRect(-58, -58, 116, 116);
+    ctx.fillStyle = '#366855';
+    ctx.beginPath();
+    ctx.arc(0, 0, 56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#499aae';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 21, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.fillStyle = '#a67853';
     ctx.fillRect(-40, -1.8, 80, 3.6);
     ctx.fillRect(-1.8, -40, 3.6, 80);

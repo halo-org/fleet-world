@@ -145,7 +145,7 @@ function shore(scene, paths, realm, index, small) {
   paths.block(x + hx, z + hz, index === 3 ? 4.95 : 3.75);
   realm.landmark = { x: x + hx, z: z + hz, title: realm.name, filter: realm.filter };
   const ground = ['#cc6247', '#e8ab52', '#7166bf', '#4a979d'][index];
-  for (let i = 0; i < 250; i++) {
+  for (let i = 0; i < 65; i++) {
     const k = 12.5 * Math.sqrt(r()),
       a = tau * r(),
       w = 0.15 + r() * 0.47;
@@ -156,7 +156,8 @@ function shore(scene, paths, realm, index, small) {
       u = 12.84 * sin(a),
       v = 12.84 * cos(a),
       h = 0.9 + r() * 3.6;
-    if (Math.min(Math.abs(u), Math.abs(v)) < 2.65) continue;
+    if (Math.min(Math.abs(u), Math.abs(v)) < 2.65 || j % 3) continue;
+    paths.block(x + u, z + v, 0.88);
     if (index === 0 || index === 2) {
       s.orb(steel, u, 0.12, v, 1.4, h * 0.55, 1.5, a);
       s.gem(index === 0 ? '#e65238' : '#684ecd', u, h * 0.53, v, 0.78, h);
@@ -219,7 +220,7 @@ function shore(scene, paths, realm, index, small) {
   }
   planks.mesh(bridge);
   return (t, p, map) => {
-    group.visible = map || Math.hypot(x - p.x, z - p.z) < 54;
+    group.visible = map || Math.hypot(x - p.x, z - p.z) < (small ? 37 : 56);
     if (group.visible) animate(t);
   };
 }
@@ -237,8 +238,7 @@ function airship(scene) {
   s.box('#277a96', 0, 5, -4.1, 3.79, 0.2, 1.19);
   return s.mesh(scene);
 }
-export function archipelago(scene, paths, small) {
-  paths.islands = true;
+export function districts(scene, paths, small) {
   const shores = realms.slice(1).map((realm, i) => shore(scene, paths, realm, i, small)),
     ship = airship(scene);
   return (t, p, map) => {

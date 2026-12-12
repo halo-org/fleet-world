@@ -18,8 +18,8 @@ test('tap routes bend around the guild hall and stop at shore', () => {
     assert.ok(paths.clear(p, q));
     p = q;
   }
-  const end = paths.route(start, { x: 30, z: 30 }).at(-1);
-  assert.ok(Math.hypot(end.x, end.z) < 15);
+  const end = paths.route(start, { x: 80, z: 80 }).at(-1);
+  assert.ok(Math.hypot(end.x, end.z) <= 56 && end.x > 36 && end.z > 36);
 });
 test('stale pages cannot replace a new state or resurrect a deleted family', () => {
   const fleet = new Fleet(),

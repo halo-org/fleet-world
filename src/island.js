@@ -209,32 +209,12 @@ export function island(scene, paths, portal, small) {
   }
   s.drum('#be7857', 0, -0.69, 0, 16.43, 1.32, 15.94, 64);
   s.drum('#7bb940', 0, -0.15, 0, 16.12, 0.29, 16, 64);
-  for (let i = 0; i < 37; i++) {
-    const a = i * 2.4,
-      k = 30 + r() * 28,
-      x = k * Math.cos(a),
-      z = k * Math.sin(a),
-      w = 1 + r() * 4;
-    if (
-      (Math.abs(x) < 17 && Math.abs(z) < 17) ||
-      [
-        [0, 40],
-        [0, -40],
-        [-40, 0],
-        [40, 0],
-      ].some(([u, v]) => Math.hypot(u - x, v - z) < 20)
-    )
-      continue;
-    s.orb('#6293aa', x, -1, z, w, w * 1.25, w, a, 1);
-    s.orb('#5fb67f', x, w * 0.76, z, w * 0.8, w * 0.42, w * 0.8, a, 1);
-    tree(x, z, w, false);
-  }
-  for (let i = 0; i < 55; i++) {
+  for (let i = 0; i < 32; i++) {
     const a = i * 2.4,
       k = 14.6 + r(),
       x = k * Math.cos(a),
       z = k * Math.sin(a);
-    if (Math.min(Math.abs(x), Math.abs(z)) < 3.4) continue;
+    if (Math.min(Math.abs(x), Math.abs(z)) < 3.4 || i % 4 === 0) continue;
     if (z < 7 && i % 2 === 0) {
       tree(x, z, 3 + r() * 4, i % 6 === 0);
       paths.block(x, z, 1.5);

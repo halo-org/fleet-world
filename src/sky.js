@@ -37,8 +37,7 @@ export function atmosphere(scene, small) {
     new T.PlaneGeometry(400, 400),
     paint(`
   vec2 uv=p.xz;
-  vec2 q=abs(uv);
-  float d=min(length(q),2.+min(length(q-vec2(40.,0.)),length(q-vec2(0.,40.))));
+  float d=16.+abs(length(uv)-20.9-1.65*sin(uv.x*.24)*sin(uv.y*.27));
   float swell=n(uv*.65+t*.15);
   float rim=d+.45*swell+.12*sin(t*2.+uv.x*3.);
   float streak=n(uv*vec2(1.5,13.)-t*.65);
@@ -51,7 +50,7 @@ export function atmosphere(scene, small) {
  `),
   );
   sea.rotation.x = -Math.PI / 2;
-  sea.position.y = -0.85;
+  sea.position.y = -0.26;
   scene.add(sea);
   const sky = new T.Mesh(
     new T.SphereGeometry(310, 36, 18),
@@ -69,9 +68,12 @@ export function atmosphere(scene, small) {
     ),
   );
   scene.add(sky);
-  const light = new T.DirectionalLight('#fff2d5', 2.25);
+  const light = new T.DirectionalLight('#ffe7c2', 2.07);
   light.position.set(-14, 24, 10);
-  const ambient = new T.HemisphereLight('#fff9ff', '#ffc7b0', 1.72);
+  const ambient = new T.HemisphereLight('#e7f1ff', '#eeadc1', 1.6);
+  const rimLight = new T.DirectionalLight('#fff2b9', 1.23);
+  rimLight.position.set(8, 6, -14);
+  scene.add(rimLight);
   scene.add(light, ambient);
   light.castShadow = true;
   Object.assign(light.shadow.camera, {
@@ -127,10 +129,11 @@ export function atmosphere(scene, small) {
       uniforms.t.value = time;
       if (uniforms.night.value === +dark) return;
       uniforms.night.value = +dark;
-      light.color.set(dark ? '#70aaff' : '#fff2d5');
-      ambient.color.set(dark ? '#9699ff' : '#fff9ff');
-      ambient.groundColor.set(dark ? '#782f69' : '#ffc7b0');
-      ambient.intensity = dark ? 1.13 : 1.72;
+      rimLight.color.set(dark ? '#839cff' : '#fff2b9');
+      light.color.set(dark ? '#70aaff' : '#ffe7c2');
+      ambient.color.set(dark ? '#9699ff' : '#e7f1ff');
+      ambient.groundColor.set(dark ? '#782f69' : '#eeadc1');
+      ambient.intensity = dark ? 0.95 : 1.6;
       scene.fog.color.set(dark ? '#303d79' : '#b5edfa');
     },
   };

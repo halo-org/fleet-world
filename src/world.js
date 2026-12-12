@@ -3,11 +3,13 @@ import { island, places } from './island.js';
 import { atmosphere } from './sky.js';
 import { Paths, realms } from './navigation.js';
 import { traveler } from './traveler.js';
-import { archipelago } from './archipelago.js';
+import { districts } from './districts.js';
+import { valley, height as elevation } from './valley.js';
 import { workshops } from './work.js';
 import { atlas } from './atlas.js';
 import { controls, glider } from './controls.js';
 import { crew, walk } from './crew.js';
+import { title } from './fleet.js';
 import { dispose, Sculpt, glow } from './sculpt.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,7 +25,8 @@ export function world(canvas, radar, choose, visit) {
   const sky = atmosphere(scene, small),
     paths = new Paths(),
     wind = island(scene, paths, sky.portal, small),
-    shores = archipelago(scene, paths, small),
+    towns = districts(scene, paths, small),
+    wilds = valley(scene, paths, small),
     stations = workshops(scene, paths);
   const sights = [...places, ...realms.slice(1).map((r) => r.landmark)];
   renderer.shadowMap.needsUpdate = true;
@@ -112,7 +115,19 @@ export function world(canvas, radar, choose, visit) {
     document.getElementById('game').classList.toggle('overview', show);
     document.getElementById('map').ariaPressed = String(show);
   }
+  let following,
+    routeAt = 0;
+  const stop = document.getElementById('unfollow');
+  function endFollow() {
+    if (!following) return;
+    following = null;
+    target = player;
+    route = [];
+    stop.hidden = true;
+  }
+  stop.onclick = endFollow;
   function locate(id) {
+    if (following?.agent.id !== id) endFollow();
     target = actors.get(id) || player;
     map(false);
   }
@@ -127,7 +142,7 @@ export function world(canvas, radar, choose, visit) {
     player.root.rotation.y = Math.atan2(goal.x - p.x, goal.z - p.z);
   }
   function project(p, y = 0) {
-    v.set(p.x, y, p.z).project(camera);
+    v.set(p.x, y + (p.y || 0), p.z).project(camera);
     return {
       x: Math.round(((1 + v.x) * width) / 2),
       y: Math.round(((1 - v.y) * height) / 2),
@@ -152,12 +167,19 @@ export function world(canvas, radar, choose, visit) {
     if (closest?.agent) return choose(closest.agent.id);
     if (closest) return visit(closest.action || 'roster', closest.filter);
     ray.setFromCamera(new T.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
-    if (ray.ray.intersectPlane(ground, v)) go(v.x, v.z);
+    if (ray.ray.intersectPlane(ground, v)) {
+      for (let i = 0; i < 3; i++) {
+        const y = elevation(v.x, v.z);
+        if (!y) break;
+        ray.ray.at((y - camera.position.y) / ray.ray.direction.y, v);
+      }
+      go(v.x, v.z);
+    }
   }
   function go(x, z) {
     if (flight) return;
-    route = paths.route(player.root.position, { x, z });
     locate(null);
+    route = paths.route(player.root.position, { x, z });
   }
   function steer(a) {
     if (flight) return;
@@ -172,6 +194,7 @@ export function world(canvas, radar, choose, visit) {
         z = p.z;
       }
     }
+    endFollow();
     route = [{ x, z }];
     target = player;
     keyboard = true;
@@ -180,7 +203,7 @@ export function world(canvas, radar, choose, visit) {
     let near,
       nearest = 3.25;
     const p = player.root.position;
-    if (!overview && !flight)
+    if (!overview && !flight && !following)
       for (const m of [...actors.values(), ...sights]) {
         const d = distance(m.root?.position || m, p);
         if (d < nearest) {
@@ -203,11 +226,27 @@ export function world(canvas, radar, choose, visit) {
         player.root.rotation.y = 0;
       }
     }
+    if (following && !flight) {
+      const goal = following.root.position,
+        d = distance(p, goal);
+      if (d < 1.7) {
+        route = [];
+        player.root.rotation.y = Math.atan2(goal.x - p.x, goal.z - p.z);
+      } else if (t > routeAt && d > 2.2) {
+        routeAt = t + 0.42;
+        route = paths.route(p, { x: goal.x, z: goal.z });
+      }
+    }
     const moving = walk(player, route[0], dt * 6.35);
+    if (!flight) p.y = elevation(p.x, p.z);
     if (route.length && !moving) route.shift();
-    waypoint.visible = route.length > 0 && !keyboard;
+    waypoint.visible = route.length > 0 && !keyboard && !following;
     if (waypoint.visible) {
-      waypoint.position.set(route.at(-1).x, 0.065, route.at(-1).z);
+      waypoint.position.set(
+        route.at(-1).x,
+        elevation(route.at(-1).x, route.at(-1).z) + 0.075,
+        route.at(-1).z,
+      );
       waypoint.scale.setScalar(1 + 0.13 * Math.sin(t * 7));
     }
     player.pose(reduced ? 0 : t, moving ? 1 : 0, null, moving ? 'run' : null);
@@ -217,7 +256,7 @@ export function world(canvas, radar, choose, visit) {
       camera.position.y = 164 / Math.min(1, camera.aspect);
     }
     scene.fog.near = overview ? camera.position.y + 120 : 30;
-    scene.fog.far = overview ? camera.position.y + 160 : 72;
+    scene.fog.far = overview ? camera.position.y + 160 : 104;
     if (ritual) {
       const portrait = camera.aspect < 1.24;
       camera.position.set(0, portrait ? 2.12 : 2.45, portrait ? 5.4 : 4.67);
@@ -249,11 +288,11 @@ export function world(canvas, radar, choose, visit) {
     highlight.visible = false;
     player.root.visible = !ritual;
     for (const m of actors.values()) {
-      m.root.visible = !ritual;
       const p = m.root.position;
+      m.root.visible = !ritual && !overview && distance(p, focus) < 34;
       if (m === target) {
         highlight.visible = true;
-        highlight.position.set(p.x, 0.071, p.z);
+        highlight.position.set(p.x, p.y + 0.071, p.z);
       }
       const { x, y, depth } = project(p, m.agent.parent ? 2.02 : 2.87);
       const hide =
@@ -276,7 +315,7 @@ export function world(canvas, radar, choose, visit) {
   let lastMap = -1;
   function frame(now) {
     requestAnimationFrame(frame);
-    const paused = document.body.classList.contains('open') && small && !ritual;
+    const paused = overview || (document.body.classList.contains('open') && small && !ritual);
     if (document.hidden || now - last < (paused ? 140 : small ? 30 : 15)) return;
     const elapsed = now - last,
       dt = Math.min(0.1, elapsed / 1000);
@@ -291,7 +330,7 @@ export function world(canvas, radar, choose, visit) {
       }
     }
     move(dt);
-    team.update(t, dt, route);
+    team.update(t, dt, following ? [] : route);
     aim(dt);
     if (t - lastMap > 0.12 || radar.hidden !== overview) {
       chart.draw(actors, player.root.position, orbit.yaw, overview, project);
@@ -300,16 +339,21 @@ export function world(canvas, radar, choose, visit) {
     const time = reduced ? 0 : t;
     sky.update(time, dark);
     wind(time);
-    shores(time, focus, overview);
+    towns(time, focus, overview);
+    wilds(time, focus, dark, overview);
     stations(time);
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
   return {
     sync(list, priority) {
-      team.sync(list, priority);
+      team.sync(list, priority ?? following?.agent.id);
       chart.sync(list);
-      if (!target.root.parent) target = player;
+      if (!target.root.parent) {
+        endFollow();
+        target = player;
+      }
+      if (following) stop.querySelector('span').textContent = 'Following ' + title(following.agent);
     },
     locate,
     spell: team.spell,
@@ -319,12 +363,16 @@ export function world(canvas, radar, choose, visit) {
       locate(null);
       input.reset();
     },
-    travel(id) {
-      const a = actors.get(id);
-      if (a) {
-        const p = a.root.position;
-        go(p.x, p.z + 1.4);
-      }
+    isFollowing: (id) => following?.agent.id === id,
+    follow(id) {
+      if (following?.agent.id === id) return endFollow();
+      locate(id);
+      following = actors.get(id);
+      if (!following) return;
+      stop.hidden = false;
+      stop.querySelector('span').textContent = 'Following ' + title(following.agent);
+      route = [];
+      routeAt = 0;
     },
     summon: team.emerge,
     gate,
