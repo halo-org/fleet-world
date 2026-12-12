@@ -1,8 +1,9 @@
+import { grove } from './grove.js';
 import { realms, realmAt } from './navigation.js';
 import { colors, labels, state } from './fleet.js';
 import { node, button } from './ui.js';
 
-export function atlas(radar, travel) {
+export function atlas(radar, travel, archive) {
   const ctx = radar.getContext('2d'),
     pins = new Map(),
     zone = node('div', null, 'zone glass');
@@ -10,8 +11,8 @@ export function atlas(radar, travel) {
   layer.hidden = zone.hidden = true;
   radar.after(layer, zone);
   let previous, timeout;
-  for (const r of realms) {
-    const pin = button(null, () => travel(r), 'glass destination');
+  for (const r of [...realms, grove]) {
+    const pin = button(null, r === grove ? archive : () => travel(r), 'glass destination');
     const name = node('strong', r.name),
       hint = node('small');
     pin.append(name, hint);
@@ -22,7 +23,12 @@ export function atlas(radar, travel) {
   function sync(list) {
     for (const [r, { hint }] of pins) {
       const count = list.filter((a) => state(a) === r.filter).length;
-      hint.textContent = r.filter ? `${labels[r.filter]} · ${count}` : 'Guild · ' + list.length;
+      hint.textContent =
+        r === grove
+          ? 'Past crews'
+          : r.filter
+            ? `${labels[r.filter]} · ${count}`
+            : 'Guild · ' + list.length;
     }
   }
   function dot(x, z, r, color) {
@@ -36,7 +42,7 @@ export function atlas(radar, travel) {
     radar.hidden = overview;
     if (overview) {
       for (const [r, { pin }] of pins) {
-        const { x, y } = project(r);
+        const { x, y } = project(r === grove ? { x: -33, z: 29 } : r);
         pin.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
       }
       return;
@@ -65,9 +71,9 @@ export function atlas(radar, travel) {
     ctx.fillRect(-40, -1.8, 80, 3.6);
     ctx.fillRect(-1.8, -40, 3.6, 80);
     for (const r of realms) {
-      dot(r.x, r.z, r.filter ? 13 : 16, r.color);
-      dot(r.x, r.z, r.filter ? 12 : 15, '#1d3f54');
+      dot(r.x, r.z, 3, r.color);
     }
+    dot(grove.x, grove.z, 3, grove.color);
     for (const a of actors.values()) {
       const p = a.root.position,
         parent = actors.get(a.agent.parent?.agent)?.root.position;

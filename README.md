@@ -9,9 +9,18 @@ npm run build
 FLEET_API_URL=http://127.0.0.1:1337 npm start
 ```
 
-Open `http://127.0.0.1:3000/` and sign in to Fleet. For a separate, simulated island without any API requests use `/?demo`. The server proxies to one trusted Fleet backend. Use HTTPS outside localhost and require Fleet's admin authentication. The browser never needs a token embedded in the build. Rebuild and restart after editing the client.
+Open `http://127.0.0.1:3000/` and sign in to Fleet. For a separate, simulated valley without any API requests use `/?demo`. The server proxies to one trusted Fleet backend. Use HTTPS outside localhost and require Fleet's admin authentication. The browser never needs a token embedded in the build. Rebuild and restart after editing the client.
 
-Tap to walk around obstacles. Drag to orbit, pinch or scroll to zoom. Use WASD or arrows and E with a keyboard. The minimap is north-up. Tap an agent directly or use Agents to find anyone, including offscreen characters. Little travelers are subagents. Live summaries come from Fleet; the scenery, motions and spell effects are local illustrations, not measures of progress.
+## Playing
+
+Tap to walk around obstacles. Drag to orbit, pinch or scroll to zoom. Use WASD or arrows and E with a keyboard, F for fullscreen. Choose a point on the map to glide there. The minimap is north-up. **Map → Find a traveler** includes agents beyond the current 3D crowd limit.
+
+- Tap the glowing gate or its star shortcut. Choose a role, type a task and open the gate. Roles use Fleet's configured defaults.
+- Tap a traveler to chat. Send steers a working agent. The clock queues a message instead. The stop button interrupts the turn without stopping background work. Follow with the footprints button, then tap the ground or the following indicator to stop.
+- Couriers report to their lead. Use the crew icon for direct reports and past assignments at every depth. **Map → Echo Grove** opens the same archive by lead. Select Settled to look up a retired lead. Ended subagents are read-only and never rejoin the active crowd.
+- Working crews carry parcels and work at stations. Snoozed agents sleep at Moonwell. Live root summaries and the open conversation stream from Fleet. The world checks active branches for subagents periodically, so very short assignments can appear only in the archive. Movement and handoffs illustrate state, not actual tool calls or progress.
+
+Chat shows messages, not a tool trace. Text drafts and unconfirmed sends are kept in this tab's session storage. The demo is local and resets on reload.
 
 ## Deployment
 

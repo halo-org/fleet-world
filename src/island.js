@@ -194,16 +194,13 @@ export function island(scene, paths, portal, small) {
       }
     } else
       for (let j = 0; j < 3; j++)
-        s.drum(
+        s.bough(
           ['#137b64', '#18966e', '#50b761'][j],
           x,
           h * (0.41 + j * 0.21),
           z,
           h * (0.31 - 0.056 * j),
           h * 0.47,
-          0,
-          8,
-          0,
           j * 0.41,
         );
   }

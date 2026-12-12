@@ -12,6 +12,32 @@ export const clay = new T.MeshPhongMaterial({
   shininess: 16,
   specular: 0x191819,
 });
+export const portrait = clay.clone();
+// A soft cutaway keeps the traveler's line of sight clear even beneath a canopy.
+export const sightDepth = { value: 0 };
+clay.onBeforeCompile = (shader) => {
+  shader.uniforms.sightDepth = sightDepth;
+  shader.fragmentShader =
+    'uniform float sightDepth;\n' +
+    shader.fragmentShader.replace(
+      '#include <clipping_planes_fragment>',
+      `#include <clipping_planes_fragment>
+ if(vViewPosition.z<sightDepth-1.1){
+   vec2 delta=vViewPosition.xy*sightDepth/vViewPosition.z+vec2(0.,.93);
+   float fade=smoothstep(1.88,3.65,length(delta));
+   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
+   if(fade<grain)discard;
+ }`,
+    );
+};
+portrait.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `float edge=1.-max(0.,dot(normal,normalize(vViewPosition)));
+ outgoingLight+=vec3(.24,.20,.10)*edge*edge*edge;
+ #include <opaque_fragment>`,
+  );
+};
 export const glow = new T.MeshBasicMaterial({ vertexColors: true });
 const v = new T.Vector3(),
   matrix = new T.Matrix4(),
@@ -77,6 +103,30 @@ export class Sculpt {
       0,
       ry,
     );
+  }
+  bough(c, x, y, z, r, h, angle) {
+    const foliage = shape('pine', () => {
+      const geo = new T.LatheGeometry(
+        [
+          [0, -0.28],
+          [0.78, -0.39],
+          [1, -0.43],
+          [0.76, -0.14],
+          [0.51, 0.23],
+          [0.18, 0.5],
+          [0, 0.65],
+        ].map(([u, v]) => new T.Vector2(u, v)),
+        14,
+      );
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const s = Math.floor(i / 7) % 2 === 0 ? 1 : 0.84;
+        p.setXYZ(i, p.getX(i) * s, p.getY(i) * s, p.getZ(i) * s);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    });
+    this.add(foliage, c, x, y, z, r, h, r, 0, angle);
   }
   gem(c, x, y, z, w, h = w) {
     this.add(

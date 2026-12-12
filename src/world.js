@@ -6,11 +6,12 @@ import { traveler } from './traveler.js';
 import { districts } from './districts.js';
 import { valley, height as elevation } from './valley.js';
 import { workshops } from './work.js';
+import { grove, memoryTree } from './grove.js';
 import { atlas } from './atlas.js';
 import { controls, glider } from './controls.js';
 import { crew, walk } from './crew.js';
 import { title } from './fleet.js';
-import { dispose, Sculpt, glow } from './sculpt.js';
+import { dispose, Sculpt, glow, sightDepth } from './sculpt.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(pointer:coarse), (max-width:760px)').matches;
@@ -28,7 +29,8 @@ export function world(canvas, radar, choose, visit) {
     towns = districts(scene, paths, small),
     wilds = valley(scene, paths, small),
     stations = workshops(scene, paths);
-  const sights = [...places, ...realms.slice(1).map((r) => r.landmark)];
+  const tree = memoryTree(scene, paths);
+  const sights = [...places, grove, ...realms.slice(1).map((r) => r.landmark)];
   renderer.shadowMap.needsUpdate = true;
   const player = traveler('', '', false),
     wing = glider(player.root),
@@ -52,7 +54,10 @@ export function world(canvas, radar, choose, visit) {
     ray = new T.Raycaster(),
     ground = new T.Plane(new T.Vector3(0, 1, 0), 0),
     v = new T.Vector3();
-  const chart = atlas(radar, fly),
+  const chart = atlas(radar, fly, () => {
+      map(false);
+      visit('archive');
+    }),
     input = controls(canvas, radar, { tap, walk: steer, visit, choose, fly, map });
   let ritual = false,
     guest,
@@ -136,7 +141,8 @@ export function world(canvas, radar, choose, visit) {
     input.reset();
     locate(null);
     route = [];
-    const goal = new T.Vector3(to.x, 0, to.z + 2.4);
+    const point = paths.route(p, { x: to.x, z: to.z + (to.name ? 2.4 : 0) }).at(-1) ?? p;
+    const goal = new T.Vector3(point.x, elevation(point.x, point.z), point.z);
     const duration = Math.min(4.2, Math.max(0.7, distance(goal, p) / 14));
     flight = { from: p.clone(), goal, progress: 0, duration };
     player.root.rotation.y = Math.atan2(goal.x - p.x, goal.z - p.z);
@@ -150,7 +156,12 @@ export function world(canvas, radar, choose, visit) {
     };
   }
   function tap(x, y) {
-    if (overview) return map(false);
+    if (overview) {
+      ray.setFromCamera(new T.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
+      if (ray.ray.intersectPlane(ground, v) && Math.hypot(v.x, v.z) < 56) fly(v);
+      else map(false);
+      return;
+    }
     let best = Infinity,
       closest;
     for (const m of [...actors.values(), ...sights]) {
@@ -283,6 +294,7 @@ export function world(canvas, radar, choose, visit) {
         .add(focus);
       camera.lookAt(focus);
     }
+    sightDepth.value = ritual || overview || flight ? 0 : camera.position.distanceTo(focus);
     camera.updateMatrixWorld();
     const taken = [];
     highlight.visible = false;
@@ -340,6 +352,7 @@ export function world(canvas, radar, choose, visit) {
     sky.update(time, dark);
     wind(time);
     towns(time, focus, overview);
+    tree(time, focus);
     wilds(time, focus, dark, overview);
     stations(time);
     renderer.render(scene, camera);

@@ -121,17 +121,14 @@ function shrine(s, l, group) {
 }
 const landmarks = [forge, lighthouse, orrery, shrine];
 function shore(scene, paths, realm, index, small) {
-  const { x, z, color } = realm,
+  const { x, z } = realm,
     r = random(518 + index),
     s = new Sculpt(),
     l = new Sculpt(),
     group = new T.Group();
   group.position.set(x, 0, z);
   scene.add(group);
-  s.drum(steel, 0, -1, 0, 14.37, 1.35, 13.84, 48);
-  s.drum(color, 0, -0.21, 0, 13.94, 0.4, 13.74, 48);
-  s.ring(white, 0, 0, 0, 6, 0.14);
-  s.ring(gold, 0, 0.02, 0, 5.56, 0.056);
+  // The village paths continue through the open terrain.
   const hx = x ? 0 : 6,
     hz = x || z < 0 ? -6 : 5;
   const building = new T.Group();
@@ -152,11 +149,17 @@ function shore(scene, paths, realm, index, small) {
     s.orb(i % 4 ? ground : white, k * sin(a), 0.004, k * cos(a), w, 0.014, w * 0.51, a);
   }
   for (let j = 0; j < 46; j++) {
-    const a = (j * tau) / 46,
-      u = 12.84 * sin(a),
-      v = 12.84 * cos(a),
+    const a = (j * tau) / 46 + r() * 0.18,
+      distance = 9.5 + 3.5 * r(),
+      u = distance * sin(a),
+      v = distance * cos(a),
       h = 0.9 + r() * 3.6;
-    if (Math.min(Math.abs(u), Math.abs(v)) < 2.65 || j % 3) continue;
+    if (
+      Math.min(Math.abs(u), Math.abs(v)) < 2.65 ||
+      j % 3 ||
+      (index === 3 && u < 0 && Math.abs(v) < 6)
+    )
+      continue;
     paths.block(x + u, z + v, 0.88);
     if (index === 0 || index === 2) {
       s.orb(steel, u, 0.12, v, 1.4, h * 0.55, 1.5, a);

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { Sculpt, hash, glow } from './sculpt.js';
+import { Sculpt, hash, glow, clay, portrait } from './sculpt.js';
 const gold = '#ffcb50',
   coal = '#292440',
   ivory = '#ffefca',
@@ -114,7 +114,10 @@ export function traveler(id, role, child) {
   blanket.gem(gold, 0, 1.32, 0.51, 0.146, 0.085);
   const cover = blanket.mesh(root);
   cover.visible = cover.castShadow = false;
-  root.traverse((obj) => (obj.castShadow = false));
+  root.traverse((obj) => {
+    obj.castShadow = false;
+    if (obj.material === clay) obj.material = portrait;
+  });
   const scale = child ? 0.64 : 1;
   root.scale.setScalar(scale);
   const shadow = new T.Mesh(new T.PlaneGeometry(1.89, 1.89), shade);
