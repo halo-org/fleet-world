@@ -6,6 +6,7 @@ import { traveler } from './traveler.js';
 import { districts } from './districts.js';
 import { valley, height as elevation, groundHit } from './valley.js';
 import { workshops } from './work.js';
+import { gardens } from './projects.js';
 import { grove, memoryTree } from './grove.js';
 import { radius, ranges, blend } from './ranges.js';
 import { skyway } from './skyway.js';
@@ -34,11 +35,27 @@ export function world(canvas, radar, choose, visit) {
     towns = districts(scene, paths, small),
     wilds = valley(scene, paths, small),
     sites = monuments(scene, paths),
-    stations = workshops(scene, paths);
+    stations = workshops(scene, paths),
+    garden = gardens(scene, paths),
+    { plots } = garden;
   const tree = memoryTree(scene, paths),
     skyRay = skyway(scene, reduced),
     mail = bells(scene, paths, reduced, choose);
+  let helpingUntil = 0;
   function interact(name, filter) {
+    if (name === 'craft') {
+      if (flight || t < helpingUntil) return;
+      const site = plots[filter];
+      if (site.launched != null) return;
+      const p = player.root.position;
+      if (distance(site, p) > 5) return go(site.x, site.z + 1.32);
+      locate(null);
+      route = [];
+      player.root.rotation.y = Math.atan2(site.x - p.x, site.z - p.z);
+      site.touch(t);
+      helpingUntil = t + 0.55;
+      return;
+    }
     if (name === 'ring') {
       locate(null);
       return mail.ring(filter);
@@ -63,11 +80,17 @@ export function world(canvas, radar, choose, visit) {
     flight.lift = 1.7;
     flight.duration = reduced ? 0.01 : 1.4;
   }
-  const sights = [...places, grove, ...mail.posts, ...realms.slice(1).map((r) => r.landmark)];
+  const sights = [
+    ...places,
+    grove,
+    ...plots,
+    ...mail.posts,
+    ...realms.slice(1).map((r) => r.landmark),
+  ];
   renderer.shadowMap.needsUpdate = true;
   const player = traveler('', '', false),
     wing = glider(player.root),
-    team = crew(scene, paths, small, choose, player),
+    team = crew(scene, paths, small, choose, player, plots),
     { actors } = team;
   player.root.position.set(0, 0, 2.25);
   scene.add(player.root);
@@ -221,6 +244,7 @@ export function world(canvas, radar, choose, visit) {
       const p = m.root?.position || m;
       if (
         distance(focus, p) > 30 ||
+        m.launched != null ||
         (m.action === 'ring' && distance(player.root.position, p) > 30)
       )
         continue;
@@ -281,13 +305,19 @@ export function world(canvas, radar, choose, visit) {
     if (exploring && target === player) {
       for (const m of [...travelers(), ...sights]) {
         const d = distance(m.root?.position || m, p);
-        if (d < nearest) {
+        if (m.launched == null && d < nearest) {
           nearest = d;
           near = m;
         }
       }
       if (!near) near = mail.posts.find((o) => distance(p, o) < 9.6);
-      if (skyRay.visible && distance(p, skyRay.hitch) < 4.55 && nearest > 1.45) near = skyRay.hitch;
+      if (
+        skyRay.visible &&
+        distance(p, skyRay.hitch) < 4.55 &&
+        nearest > 1.45 &&
+        near?.action !== 'craft'
+      )
+        near = skyRay.hitch;
     } else if (exploring && !spirits.near && spirits.actors.has(target.agent?.id)) {
       near = { title: 'Glide to Echo Grove', action: 'join', filter: target.agent.id };
     }
@@ -330,7 +360,12 @@ export function world(canvas, radar, choose, visit) {
       );
       waypoint.scale.setScalar(1 + 0.13 * Math.sin(t * 7));
     }
-    player.pose(reduced ? 0 : t, moving ? 1 : 0, null, moving ? 'run' : null);
+    player.pose(
+      reduced ? 0 : t,
+      moving ? 1 : 0,
+      null,
+      moving ? 'run' : !reduced && t < helpingUntil ? 'deliver' : null,
+    );
   }
   function aim(dt) {
     if (overview) {
@@ -436,7 +471,7 @@ export function world(canvas, radar, choose, visit) {
       }
     }
     move(dt);
-    team.update(t, dt, following ? [] : route);
+    team.update(t, dt, following ? [] : route, dark);
     spirits.update(t, dt, player.root.position);
     mail.update(reduced ? 0 : t, dt, player.root.position, overview);
     if (!flight && !skyRay.onBoard && inGrove !== spirits.near) {
@@ -462,6 +497,7 @@ export function world(canvas, radar, choose, visit) {
     tree(time, focus);
     wilds(time, focus, dark, overview);
     stations(time);
+    garden.draw(time, focus, overview || ritual);
     sky.update(time, dark, camera, focus, renderer, flight || overview || ritual || skyRay.onBoard);
     renderer.render(scene, camera);
   }

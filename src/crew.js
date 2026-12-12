@@ -3,7 +3,8 @@ import { traveler } from './traveler.js';
 import { dispose, hash } from './sculpt.js';
 import { state, labels, title, colors } from './fleet.js';
 import { height } from './valley.js';
-import { activity, magic, beds } from './work.js';
+import { magic, beds } from './work.js';
+import { activity } from './behavior.js';
 
 const pads = [
   [-5, 1],
@@ -30,7 +31,7 @@ export function walk(actor, goal, step) {
   p.y = height(p.x, p.z);
   return true;
 }
-export function crew(scene, paths, small, choose, player) {
+export function crew(scene, paths, small, choose, player, plots) {
   const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const actors = new Map(),
     particles = magic(scene),
@@ -131,7 +132,7 @@ export function crew(scene, paths, small, choose, player) {
         }
         if (m.state) spell(a.id, m.root.position, colors[s]);
         m.job = null;
-        m.step = 0;
+        m.cargo = null;
         m.until = 0;
       }
       m.agent = a;
@@ -145,9 +146,11 @@ export function crew(scene, paths, small, choose, player) {
       m.tag.ariaLabel = m.tag.title;
     }
   }
-  function update(t, dt, route) {
+  const world = { actors, paths, plots, spell, season: Math.floor(Math.random() * 2 ** 32) };
+  function update(t, dt, route, dark) {
+    world.dark = dark;
+    for (const plot of plots) plot.tick(t);
     for (const m of actors.values()) {
-      const lead = actors.get(m.agent.parent?.agent);
       if (m.enter > 0) {
         m.enter -= dt;
         m.root.position.y = Math.max(0, m.enter * 0.7);
@@ -159,11 +162,11 @@ export function crew(scene, paths, small, choose, player) {
         ? m.state === 'snoozed'
           ? 'sleep'
           : 'rest'
-        : activity(m, lead, paths, t, dt, walk, spell);
+        : activity(m, world, t, dt, walk);
       const moving = m.action === 'run' || m.action === 'walk';
-      m.pose(reduced ? 0 : t, moving ? 1 : 0, m.state, m.action);
+      m.pose(reduced ? 0 : t, moving ? 1 : 0, m.state, m.action, m.beat, m.cargo);
     }
-    particles(actors, reduced ? 0 : t, route, player.root.position);
+    particles(actors, reduced ? 0 : t, route, player.root.position, plots);
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i],
         { ball, wave, a, from } = e,
@@ -198,7 +201,7 @@ export function crew(scene, paths, small, choose, player) {
       m.root.rotation.y = 0;
       m.enter = 1;
       m.job = null;
-      m.step = 0;
+      m.cargo = null;
       spell(id, new T.Vector3(0, 1, -6), '#ffed86');
     },
   };

@@ -2,13 +2,14 @@ import * as T from 'three';
 import { Sculpt, glow } from './sculpt.js';
 import { height } from './valley.js';
 import { colors } from './fleet.js';
+import { showAct, showProject } from './flourishes.js';
 
 const gold = '#ffc257',
   coal = '#393858',
   wood = '#85432c',
   white = '#ffefbc';
 // Routes illustrate activity, never the names or arguments of real calls.
-const stops = [
+export const stops = [
   { x: -4.2, z: -1.3, kind: 'crystal' },
   { x: 4.2, z: -1.3, kind: 'loom' },
   { x: -6.4, z: 3.2, kind: 'forge' },
@@ -20,7 +21,6 @@ const stops = [
   { x: -3, z: -42, kind: 'crystal' },
   { x: 2, z: 44, kind: 'loom' },
 ];
-const square = [2, 0, 1, 3];
 export const beds = Array.from({ length: 12 }, (_, i) => ({
   x: -8.5 + (i % 4) * 2.4,
   z: 37 + Math.floor(i / 4) * 3.4,
@@ -74,67 +74,6 @@ export function workshops(scene, paths) {
     }
   };
 }
-function destination(m, parent) {
-  const job = m.state,
-    step = m.step++,
-    i = m.seed + step;
-  if (parent && step % 2 === 1 && job !== 'stalled') {
-    const { x, z } = parent.root.position;
-    return { x: x + 1.37 * Math.cos(m.seed), z: z + 1.37 * Math.sin(m.seed), kind: 'relay' };
-  }
-  if (job === 'snoozed') return beds[m.bed ?? 0];
-  if (job === 'stalled')
-    return { x: -2 + Math.cos(m.seed) * 5, z: -39 + Math.sin(m.seed) * 4, kind: 'alert' };
-  if (job === 'pending' || job === 'idle') {
-    if (step % 5 === 3) return stops[6 + (m.seed % 2)];
-    return {
-      x: m.home.x + 1.65 * Math.cos(i * 2.4),
-      z: m.home.z + 1.65 * Math.sin(i * 2.4),
-      kind: 'rest',
-    };
-  }
-  if (step % 6 === 4 || step % 6 === 5) return stops[4 + (i % 2)];
-  return stops[square[i % 4]];
-}
-export function assign(m, paths, parent) {
-  const job = destination(m, parent),
-    p = m.root.position;
-  m.job = job;
-  const station = ['forge', 'loom', 'crystal'].includes(job.kind);
-  const side = ((m.seed % 3) - 1) * 0.8;
-  const goal = station ? { x: job.x + side, z: job.z + 1.16 } : job;
-  m.route = paths.route(p, goal);
-  m.until = 0;
-}
-export function activity(m, parent, paths, t, dt, walk, spell) {
-  if (!m.job || (m.until && t > m.until)) assign(m, paths, parent);
-  const p = m.root.position,
-    job = m.job,
-    working = m.state === 'busy',
-    running = working || Math.hypot(p.x - job.x, p.z - job.z) > 9;
-  const moving = walk(m, m.route[0], dt * (running ? 4.65 : 1.85));
-  if (!moving && m.route.length) m.route.shift();
-  if (moving || m.route.length) return running ? 'run' : 'walk';
-  if (!m.until) {
-    m.until =
-      t +
-      {
-        sleep: Infinity,
-        alert: Infinity,
-        rest: 4,
-        relay: 1.08,
-        forge: 2.7,
-        loom: 2.4,
-        crystal: 1.91,
-      }[job.kind] +
-      (m.seed % 7) * 0.14;
-    if (parent && job.kind === 'relay') spell(parent.agent.id, p, '#83fff5');
-  }
-  if (job.kind === 'sleep') m.root.rotation.y = 0;
-  else if (['rest', 'alert'].includes(job.kind)) m.root.rotation.y = 0.31 * Math.sin(t + m.seed);
-  else m.root.rotation.y = Math.atan2(job.x - p.x, job.z - p.z);
-  return job.kind;
-}
 
 // One instanced draw for the whole crew's cargo, embers, handoffs and wake trails.
 export function magic(scene) {
@@ -151,28 +90,15 @@ export function magic(scene) {
     gems.setMatrixAt(i, matrix);
     gems.setColorAt(i, color.set(c));
   }
-  return (actors, t, route, from) => {
+  return (actors, t, route, from, plots) => {
     gems.count = 0;
+    for (const site of plots) showProject(site, t, spark);
     for (const m of actors.values()) {
       const { x, z } = m.root.position,
-        parent = actors.get(m.agent.parent?.agent),
         s = m.state,
         k = m.action,
-        phase = t + (m.seed % 7);
-      if (parent) {
-        const p = parent.root.position;
-        if (Math.hypot(p.x - x, p.z - z) < 16)
-          for (let j = 0; j < 14; j++) {
-            const f = (phase * 0.61 + j / 14) % 1;
-            spark(
-              x + (p.x - x) * f,
-              1.3 + Math.sin(f * Math.PI) * 1.75,
-              z + (p.z - z) * f,
-              j === 0 ? 0.122 : 0.047,
-              j === 0 ? '#fbffa4' : '#7cfff6',
-            );
-          }
-      }
+        site = m.job?.site;
+      if (m.job) showAct(m, t, spark);
       if (s === 'stalled') {
         spark(x, 2.94, z, 0.145, colors[s], 0.38);
         spark(x, 2.42, z, 0.1, colors[s]);
@@ -190,9 +116,9 @@ export function magic(scene) {
             a = j * 2.4 + t * 3,
             r = k === 'crystal' ? 0.71 : f * 0.85;
           spark(
-            m.job.x + Math.sin(a) * r,
+            site.x + Math.sin(a) * r,
             1.18 + f * 1.77,
-            m.job.z + Math.cos(a) * r,
+            site.z + Math.cos(a) * r,
             0.085 * (1 - f) + 0.018,
             k === 'forge' ? '#ffba32' : k === 'loom' ? white : '#72fbff',
           );

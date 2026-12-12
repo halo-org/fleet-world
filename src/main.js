@@ -189,6 +189,10 @@ function guide() {
       'Tap a traveler to talk or follow them. Use Map to find anyone. Watch couriers ferry parcels back to the agent they report to. The journeys illustrate work, not its progress.',
     ],
     [
+      'Make something',
+      'Tap the flower, fish or star in Hearthbay to lend a spark. Tap again when the gold diamond appears to release it. Makers bring colors from the forge, loom and crystals. These creations are local, not a measure of task progress.',
+    ],
+    [
       'Echo Grove',
       'Meet the glowing echoes of past crews beneath the lantern tree. Tap one to read its messages, or the trunk to find a specific lead. Use Crew in a conversation to bring that lead’s own past couriers here.',
     ],

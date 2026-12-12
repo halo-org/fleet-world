@@ -131,17 +131,17 @@ export function traveler(id, role, child) {
   }
   return {
     root,
-    pose(t, move, state, action) {
+    pose(t, move, state, action, beat = 0, cargo) {
       const rush = action === 'run',
         strike = action === 'forge',
         scribble = action === 'loom';
-      parcel.visible = rush && (state === 'busy' || state === 'pending');
+      parcel.visible = rush && !!(cargo || (state === 'busy' && child));
       hammer.visible = strike;
       const walk = Math.sin(t * (rush ? 17 : 12)) * move,
         work = state === 'busy',
         sleep = action === 'sleep';
       cover.visible = sleep;
-      figure.rotation.x = sleep ? -1.43 : 0;
+      figure.rotation.set(sleep ? -1.43 : 0, 0, 0);
       figure.position.set(0, sleep ? 0.91 + Math.sin(t * 2) * 0.03 : 0, sleep ? 0.88 : 0);
       const lift = Math.abs(walk) * 0.082 + Math.sin(t * 3) * 0.024;
       trunk.position.y = lift + (rush ? 0.086 * Math.abs(walk) : 0);
@@ -172,6 +172,40 @@ export function traveler(id, role, child) {
                   : state === 'stalled'
                     ? -2.47
                     : Math.sin(t * 2) * 0.12;
+      }
+      const sway = Math.sin(beat * 5.1);
+      if (action === 'dance') {
+        figure.position.y = 0.36 * Math.abs(sway);
+        figure.rotation.z = 0.29 * sway;
+        figure.rotation.y = 2 * Math.PI * T.MathUtils.smoothstep(beat % 2.6, 1.54, 2.55);
+        arms[0].rotation.z = -1.4 - 0.72 * sway;
+        arms[1].rotation.z = 1.4 - 0.72 * sway;
+        boots[0].rotation.x = -sway;
+        boots[1].rotation.x = sway;
+      } else if (action === 'tumble') {
+        const u = (beat % 1.22) / 1.22;
+        figure.position.y = 1.45 * Math.sin(u * Math.PI) + 1 - Math.cos(u * 2 * Math.PI);
+        figure.rotation.z = u * 2 * Math.PI;
+        figure.position.x = Math.sin(u * 2 * Math.PI);
+        arms[0].rotation.z = -1.37;
+        arms[1].rotation.z = 1.37;
+      } else if (action === 'float') {
+        figure.position.y = 0.82 + 0.27 * Math.sin(beat * 3);
+        boots[0].rotation.x = boots[1].rotation.x = -1.32;
+        arms[0].rotation.z = -1.25;
+        arms[1].rotation.z = 1.25;
+        figure.rotation.y = 0.53 * sway;
+      } else if (action === 'juggle' || action === 'catch') {
+        const toss = Math.sin(beat * (action === 'catch' ? 8 : 9.93));
+        arms[0].rotation.x = -1.46 + 0.83 * toss;
+        arms[1].rotation.x = -1.46 - 0.83 * toss;
+        trunk.rotation.x = -0.22;
+      } else if (action === 'wave' || action === 'alert') {
+        arms[1].rotation.z = 2.67 + 0.44 * Math.sin(t * 8);
+        arms[1].rotation.x = 0;
+      } else if (['weave', 'deliver', 'relay'].includes(action)) {
+        arms[0].rotation.x = arms[1].rotation.x = -1.78 + 0.42 * Math.cos(t * 5.3);
+        figure.rotation.x = 0.12 * Math.sin(t * 5.3);
       }
     },
   };
