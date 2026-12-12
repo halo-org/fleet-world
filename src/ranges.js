@@ -4,7 +4,7 @@ export const radius = 240;
 export const frontiers = [
   { name: 'Chimes', x: -145, z: -145, elevation: 20, color: '#95efff', pet: 'Frost fox' },
   { name: 'Skyloom', x: 145, z: -145, elevation: 28, color: '#ffd3fa', pet: 'Cloud hare' },
-  { name: 'Tideglass', x: 145, z: 145, elevation: 0.23, color: '#66ffe4', pet: 'Reef drake' },
+  { name: 'Tideglass', x: 145, z: 145, elevation: 0.23, color: '#66ffe4', pet: 'Reef otter' },
   { name: 'Emberfall', x: -145, z: 145, elevation: 9, color: '#ffab75', pet: 'Cinder cub' },
 ];
 export function frontier(x, z) {

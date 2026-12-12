@@ -5,7 +5,7 @@ import { plot } from '../src/projects.js';
 
 const maker = { agent: { id: '1' }, state: 'busy' };
 
-test('three different workshop colors bring a dragon to the maker', () => {
+test('three different workshop colors bring lanterns to the maker', () => {
   const player = {},
     crew = new Map([['1', maker]]),
     event = festivals(player, crew);

@@ -80,14 +80,22 @@ export function familiar(i, scene) {
       s.orb(cream, side * 0.23, 1.73, 0.15, 0.165, 0.648, 0.184, 0, 1);
       s.orb(tone, side * 0.23, 1.73, 0.236, 0.113, 0.55, 0.114);
     } else if (i === 2) {
-      for (let j = 0; j < 3; j++)
-        s.gem(
-          site.color,
-          side * (0.55 + 0.081 * j),
-          1.29 - 0.182 * j,
-          0.07,
-          0.159,
-          0.262 - j * 0.039,
+      s.orb(tone, side * 0.477, 1.267, 0.19, 0.164, 0.156, 0.12, 0, 1);
+      s.orb(cream, side * 0.477, 1.267, 0.279, 0.096, 0.095, 0.062);
+      s.orb(cream, side * 0.133, 0.818, 0.716, 0.184, 0.139, 0.08);
+      for (let j = -1; j <= 1; j++)
+        s.drum(
+          ink,
+          side * 0.373,
+          0.799 + j * 0.057,
+          0.755,
+          0.011,
+          0.38,
+          0.011,
+          4,
+          0,
+          0,
+          Math.PI / 2 + side * j * 0.17,
         );
     } else {
       s.orb(ink, side * 0.41, 1.295, 0.132, 0.21, 0.21, 0.16, 0, 1);
@@ -138,7 +146,7 @@ export function familiar(i, scene) {
     pose(t, soar) {
       plume.rotation.set(0.46 + 0.3 * Math.cos(t * 2.74), 0.46 * Math.sin(t * 3), 0);
       for (const wing of wings) {
-        wing.visible = i === 2 || soar;
+        wing.visible = soar;
         wing.rotation.z = wing.scale.x * (0.48 + 0.67 * Math.sin(t * 7));
       }
       root.children[0].rotation.z = 0.066 * Math.sin(t * 3);
@@ -153,7 +161,7 @@ export function followPet(animal, i, t, dt, leader, flying, reduced, guide) {
   const x = leader.x + (guide ? Math.sin(bearing) * 2.9 : -0.97),
     z = leader.z + (guide ? Math.cos(bearing) * 2.9 : 1.63);
   const d = Math.hypot(p.x - x, p.z - z);
-  const airborne = flying || i === 2 || d > 4;
+  const airborne = flying || d > 4;
   const speed = reduced || d > 25 ? 1 : 1 - Math.exp(-dt * 4.26);
   p.x += (x - p.x) * speed;
   p.z += (z - p.z) * speed;

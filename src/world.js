@@ -307,10 +307,7 @@ export function world(canvas, radar, choose, visit) {
     if (skyRay.onBoard) return land();
     if (!flight && journey.petHit(x, y, project)) return scout();
     if (journey.tap(x, y, project)) return;
-    if (festival.head && parade.current?.until > t) {
-      const head = project(festival.head);
-      if (head.depth < 1 && Math.hypot(head.x - x, head.y - y) < 37) return interact('parade');
-    }
+    if (parade.current?.until > t && festival.hit(x, y, project)) return interact('parade');
     if (skyRay.visible) {
       const perch = project(skyRay.hitch, 1.5);
       if (perch.depth < 1 && Math.hypot(perch.x - x, perch.y - y) < 36) return interact('ride');

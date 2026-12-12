@@ -197,8 +197,8 @@ function guide() {
       'Tap the flower, fish or star in Hearthbay to lend a spark. Tap the finished piece when the gold diamond appears to start a parade. These creations are local, not a measure of task progress.',
     ],
     [
-      'Lantern dragon',
-      'A maker who blends all three colors can lead a dragon parade. Tap the dragon to take the lead. Walk to draw a trail of flowers and gather a troupe. Tap the dragon again to send it skyward.',
+      'Lantern parade',
+      'A maker who blends all three colors can lead a parade of paper lanterns. Tap any lantern to take the lead. Walk to draw a trail of flowers and gather a troupe. Tap again to let the lanterns drift into the sky.',
     ],
     [
       'Echo Grove',
@@ -210,7 +210,7 @@ function guide() {
     ],
     [
       'Tracking',
-      'Tap your companion or press P to pick up a trail. Tap again to cycle, then choose Track to follow. Foxes seek stalled agents first, hares seek couriers, drakes seek ready agents and cubs seek working agents.',
+      'Tap your companion or press P to pick up a trail. Tap again to cycle, then choose Track to follow. Foxes seek stalled agents first, hares seek couriers, otters seek ready agents and cubs seek working agents.',
     ],
     [
       'Wind bells',
