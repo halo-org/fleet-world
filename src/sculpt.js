@@ -1,18 +1,21 @@
 import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-// Bake each rigid part into a single vertex-coloured mesh, including its trim.
+// Preserve the surface normals and indices of each part when baking a model.
 const shapes = new Map();
 function shape(key, build) {
-  if (!shapes.has(key)) {
-    const geo = build();
-    shapes.set(key, geo.index ? geo.toNonIndexed() : geo);
-  }
+  if (!shapes.has(key)) shapes.set(key, build());
   return shapes.get(key);
 }
-export const clay = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+export const clay = new T.MeshPhongMaterial({
+  vertexColors: true,
+  shininess: 16,
+  specular: 0x191819,
+});
 export const glow = new T.MeshBasicMaterial({ vertexColors: true });
 const v = new T.Vector3(),
   matrix = new T.Matrix4(),
+  normal = new T.Matrix3(),
   rot = new T.Quaternion(),
   angle = new T.Euler(),
   size = new T.Vector3(),
@@ -20,25 +23,50 @@ const v = new T.Vector3(),
 export class Sculpt {
   positions = [];
   colors = [];
+  normals = [];
+  indices = [];
+  constructor(fine = false) {
+    this.fine = fine;
+  }
   add(geo, c, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) {
     matrix.compose(v.set(x, y, z), rot.setFromEuler(angle.set(rx, ry, rz)), size.set(w, h, d));
-    const attr = geo.attributes.position;
+    normal.getNormalMatrix(matrix);
+    const attr = geo.attributes.position,
+      base = this.positions.length / 3;
     tint.set(c);
     for (let i = 0; i < attr.count; i++) {
       v.fromBufferAttribute(attr, i).applyMatrix4(matrix);
       this.positions.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(geo.attributes.normal, i).applyNormalMatrix(normal);
+      this.normals.push(v.x, v.y, v.z);
       this.colors.push(tint.r, tint.g, tint.b);
     }
+    if (geo.index) {
+      for (const i of geo.index.array) this.indices.push(i + base);
+    } else for (let i = 0; i < attr.count; i++) this.indices.push(i + base);
   }
   box(...args) {
     this.add(
-      shape('box', () => new T.BoxGeometry()),
+      this.fine
+        ? shape('soft', () => new RoundedBoxGeometry(1, 1, 1, 1, 0.16))
+        : shape('box', () => new T.BoxGeometry()),
       ...args,
     );
   }
   orb(c, x, y, z, w, h = w, d = w, ry = 0, detail = 0) {
+    const n = this.fine
+      ? w > 0.41
+        ? 16
+        : w > 0.09
+          ? 9
+          : 7
+      : Math.abs(w) < 0.2
+        ? 5
+        : detail
+          ? 10
+          : 7;
     this.add(
-      shape('orb' + detail, () => new T.IcosahedronGeometry(1, detail)),
+      shape('orb' + n, () => new T.SphereGeometry(1, n, Math.ceil(0.68 * n))),
       c,
       x,
       y,
@@ -64,6 +92,8 @@ export class Sculpt {
   }
   drum(c, x, y, z, r, h, top = r, n = 12, rx = 0, ry = 0, rz = 0) {
     const ratio = top / r;
+    if (this.fine) n = Math.max(14, n);
+    else if (n >= 10 && n < 24) n = 18;
     this.add(
       shape(`drum${n}/${ratio}`, () => new T.CylinderGeometry(ratio, 1, 1, n)),
       c,
@@ -81,7 +111,7 @@ export class Sculpt {
   ring(c, x, y, z, r, width, rx = Math.PI / 2, ry = 0, rz = 0) {
     const ratio = width / r;
     this.add(
-      shape('ring' + ratio, () => new T.TorusGeometry(1, ratio, 5, 32)),
+      shape('ring' + ratio, () => new T.TorusGeometry(1, ratio, 6, 36)),
       c,
       x,
       y,
@@ -96,9 +126,13 @@ export class Sculpt {
   }
   mesh(scene, x = 0, y = 0, z = 0, material = clay) {
     const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
-    g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3));
-    g.computeVertexNormals();
+    g.setIndex(this.indices);
+    for (const [name, data] of [
+      ['position', this.positions],
+      ['color', this.colors],
+      ['normal', this.normals],
+    ])
+      g.setAttribute(name, new T.Float32BufferAttribute(data, 3));
     const mesh = new T.Mesh(g, material);
     mesh.position.set(x, y, z);
     mesh.castShadow = mesh.receiveShadow = material === clay;

@@ -25,7 +25,7 @@ export function traveler(id, role, child) {
     locks = hair[(seed >>> 11) % hair.length],
     hat = player ? 0 : 1 + (seed % 7);
   const root = new T.Group(),
-    body = new Sculpt(),
+    body = new Sculpt(true),
     boots = [],
     arms = [];
   body.drum(coat, 0, 0.615, 0, 0.394, 0.61, 0.242, 10);
@@ -94,7 +94,7 @@ export function traveler(id, role, child) {
       body.gem(gold, 0.49 * Math.sin(j * 1.047), 1.96, 0.49 * Math.cos(j * 1.047), 0.144, 0.297);
   }
   const trunk = body.mesh(root);
-  const cargo = new Sculpt();
+  const cargo = new Sculpt(true);
   cargo.box(child ? '#167e95' : '#bc6440', 0, 0, 0, 0.78, 0.59, 0.51);
   cargo.box(gold, 0, 0, 0, 0.107, 0.62, 0.55);
   cargo.box(ivory, 0, 0.05, 0.28, 0.41, 0.21, 0.03);
@@ -117,9 +117,10 @@ export function traveler(id, role, child) {
   root.traverse((obj) => (obj.castShadow = false));
   const scale = child ? 0.64 : 1;
   root.scale.setScalar(scale);
-  const shadow = new Sculpt();
-  shadow.drum('#232341', 0, 0, 0, 0.51, 0.009, 0.51, 16);
-  shadow.mesh(root, 0, 0.028, 0, shade);
+  const shadow = new T.Mesh(new T.PlaneGeometry(1.89, 1.89), shade);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.045;
+  root.add(shadow);
   if (player) {
     const marker = new Sculpt();
     marker.ring('#fff8bb', 0, 0.051, 0, 0.686, 0.034);
@@ -172,10 +173,9 @@ export function traveler(id, role, child) {
     },
   };
 }
-const shade = new T.MeshBasicMaterial({
-  color: 0xffffff,
-  vertexColors: true,
+const shade = new T.ShaderMaterial({
+  vertexShader: `varying vec2 p;void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `varying vec2 p;void main(){gl_FragColor=vec4(.10,.055,.16,.42*(1.-smoothstep(.14,.495,length(p))));}`,
   transparent: true,
-  opacity: 0.23,
   depthWrite: false,
 });
