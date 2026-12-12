@@ -94,6 +94,27 @@ export function traveler(id, role, child) {
       body.gem(gold, 0.49 * Math.sin(j * 1.047), 1.96, 0.49 * Math.cos(j * 1.047), 0.144, 0.297);
   }
   const trunk = body.mesh(root);
+  const cargo = new Sculpt();
+  cargo.box(child ? '#167e95' : '#bc6440', 0, 0, 0, 0.78, 0.59, 0.51);
+  cargo.box(gold, 0, 0, 0, 0.107, 0.62, 0.55);
+  cargo.box(ivory, 0, 0.05, 0.28, 0.41, 0.21, 0.03);
+  cargo.gem(accent, 0, 0.06, 0.31, 0.095);
+  const parcel = cargo.mesh(root, 0, 0.74, 0.63);
+  const mallet = new Sculpt();
+  mallet.drum(leather, 0, -0.43, 0.14, 0.046, 0.8, 0.046, 6);
+  mallet.box(coal, 0, -0.86, 0.15, 0.41, 0.23, 0.29);
+  mallet.box(gold, 0, -0.86, 0.15, 0.1, 0.256, 0.311);
+  const hammer = mallet.mesh(arms[1]);
+  const figure = new T.Group();
+  figure.add(...root.children);
+  root.add(figure);
+  const blanket = new Sculpt();
+  blanket.orb('#9778ce', 0, 0.78, 0.44, 0.85, 0.55, 0.96, 0, 1);
+  blanket.box('#faf2e7', 0, 1.1, -0.03, 1.48, 0.19, 0.22);
+  blanket.gem(gold, 0, 1.32, 0.51, 0.146, 0.085);
+  const cover = blanket.mesh(root);
+  cover.visible = cover.castShadow = false;
+  root.traverse((obj) => (obj.castShadow = false));
   const scale = child ? 0.64 : 1;
   root.scale.setScalar(scale);
   const shadow = new Sculpt();
@@ -106,25 +127,47 @@ export function traveler(id, role, child) {
   }
   return {
     root,
-    pose(t, move, state) {
-      const walk = Math.sin(t * 12) * move,
+    pose(t, move, state, action) {
+      const rush = action === 'run',
+        strike = action === 'forge',
+        scribble = action === 'loom';
+      parcel.visible = rush && (state === 'busy' || state === 'pending');
+      hammer.visible = strike;
+      const walk = Math.sin(t * (rush ? 17 : 12)) * move,
         work = state === 'busy',
-        sleep = state === 'snoozed';
+        sleep = action === 'sleep';
+      cover.visible = sleep;
+      figure.rotation.x = sleep ? -1.43 : 0;
+      figure.position.set(0, sleep ? 0.91 + Math.sin(t * 2) * 0.03 : 0, sleep ? 0.88 : 0);
       const lift = Math.abs(walk) * 0.082 + Math.sin(t * 3) * 0.024;
-      trunk.position.y = lift;
+      trunk.position.y = lift + (rush ? 0.086 * Math.abs(walk) : 0);
+      parcel.position.y = 0.79 + lift;
+      trunk.rotation.x = rush
+        ? 0.13
+        : strike
+          ? 0.16 + 0.15 * Math.sin(t * 10)
+          : scribble
+            ? 0.21
+            : 0;
       trunk.rotation.z = sleep ? 0.16 : 0.035 * walk;
       for (let i = 0; i < 2; i++) {
         const dir = i === 0 ? -1 : 1;
         boots[i].rotation.x = dir * walk * 0.76;
         arms[i].position.y = 0.827 + lift;
         arms[i].rotation.z = dir * 0.17;
-        arms[i].rotation.x = move
-          ? -dir * walk * 0.66
-          : work
-            ? -0.93 + 0.55 * Math.sin(t * 6 + i * 3)
-            : state === 'stalled'
-              ? -2.47
-              : Math.sin(t * 2) * 0.12;
+        arms[i].rotation.x = parcel.visible
+          ? -1.27
+          : strike && i === 1
+            ? -1.75 + 0.96 * Math.sin(t * 10)
+            : scribble
+              ? -1.55 - 0.17 * Math.sin(t * 15 + dir)
+              : move
+                ? -dir * walk * 0.66
+                : work
+                  ? -0.93 + 0.55 * Math.sin(t * 6 + i * 3)
+                  : state === 'stalled'
+                    ? -2.47
+                    : Math.sin(t * 2) * 0.12;
       }
     },
   };
