@@ -164,7 +164,7 @@ export function crew(scene, paths, small, choose, player, plots) {
     const visitor = visitPlayer(world, t, 'call');
     if (visitor) spell(visitor.agent.id, player.root.position, '#87f5ff');
   }
-  function update(t, dt, route, dark, available, yaw) {
+  function update(t, dt, route, dark, available, yaw, scout) {
     world.yaw = yaw;
     if (!available) player.job = null;
     if (available && !player.job && actors.size) visitPlayer(world, t, 'news');
@@ -211,7 +211,7 @@ export function crew(scene, paths, small, choose, player, plots) {
         player.pose(t, 0, null, act, peer.beat);
       }
     } else if (available && t < wavingUntil) player.pose(t, 0, null, 'wave');
-    particles(actors, reduced ? 0 : t, route, player.root.position, plots);
+    particles(actors, reduced ? 0 : t, route, player.root.position, plots, actors.get(scout));
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i],
         { ball, wave, a, from } = e,

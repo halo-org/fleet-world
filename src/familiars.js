@@ -2,6 +2,27 @@ import * as T from 'three';
 import { Sculpt, glow, portrait } from './sculpt.js';
 import { height } from './valley.js';
 import { frontiers } from './ranges.js';
+import { state } from './fleet.js';
+
+// Search the live roster, including agents outside the local crowd budget.
+export function nextTrail(list, i, after) {
+  const preferred = [
+    (a) => state(a) === 'stalled',
+    (a) => !!a.parent,
+    (a) => state(a) === 'pending',
+    (a) => state(a) === 'busy',
+  ][i];
+  if (!preferred) return;
+  const matches = [],
+    others = [];
+  for (const agent of list) {
+    if (agent.state === 'ended' || agent.inbox === 'settled') continue;
+    (preferred(agent) ? matches : others).push(agent);
+  }
+  const order = matches.concat(others);
+  const next = order.findIndex((a) => a.id === after) + 1;
+  return order[next] ?? order[0];
+}
 
 const key = 'frontier-friends-v1';
 export function bonds() {
@@ -125,11 +146,12 @@ export function familiar(i, scene) {
   };
 }
 
-export function followPet(animal, i, t, dt, leader, flying, reduced) {
+export function followPet(animal, i, t, dt, leader, flying, reduced, guide) {
   const root = animal.root,
     p = root.position;
-  const x = leader.x - 1.28,
-    z = leader.z + 1.06;
+  const bearing = guide ? Math.atan2(guide.x - leader.x, guide.z - leader.z) : 0;
+  const x = leader.x + (guide ? Math.sin(bearing) * 2.9 : -0.97),
+    z = leader.z + (guide ? Math.cos(bearing) * 2.9 : 1.63);
   const d = Math.hypot(p.x - x, p.z - z);
   const airborne = flying || i === 2 || d > 4;
   const speed = reduced || d > 25 ? 1 : 1 - Math.exp(-dt * 4.26);
@@ -143,7 +165,11 @@ export function followPet(animal, i, t, dt, leader, flying, reduced) {
       : d > 0.3
         ? (i === 1 ? 0.67 : 0.21) * Math.abs(Math.sin(7 * t))
         : 0);
-  root.rotation.y = d > 0.5 ? Math.atan2(x - p.x, z - p.z) : 0.29 * Math.sin(t * 1.1);
+  root.rotation.y = guide
+    ? bearing
+    : d > 0.5
+      ? Math.atan2(x - p.x, z - p.z)
+      : 0.29 * Math.sin(t * 1.1);
   root.scale.setScalar(0.72);
   root.visible = true;
   animal.pose(t, airborne);

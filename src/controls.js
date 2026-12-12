@@ -68,6 +68,7 @@ export function controls(canvas, radar, { tap, walk, visit, choose, fly, map }) 
     if (document.body.classList.contains('open') || e.ctrlKey || e.metaKey || e.altKey) return;
     keys.add(e.code);
     if (e.code === 'KeyE' && !e.repeat) interact();
+    if (e.code === 'KeyP' && !e.repeat) visit('scout');
     if (e.code === 'KeyR' && !e.repeat) visit('replay');
     if (e.code === 'KeyC' && !e.repeat) visit('call');
     if (e.code === 'Escape') map(false);

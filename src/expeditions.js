@@ -94,7 +94,7 @@ export function expeditions(scene, paths, reduced) {
       hint.title = 'Watch the crystals';
     return hint;
   }
-  function draw(t, dt, p, focus, project, overview, away, airborne) {
+  function draw(t, dt, p, focus, project, overview, away, airborne, guide) {
     const time = reduced ? 0 : t;
     if (away || overview || airborne) here = null;
     for (const local of sites)
@@ -135,7 +135,7 @@ export function expeditions(scene, paths, reduced) {
       animal.pose(time, true);
     }
     if (friends.active >= 0)
-      followPet(pet(friends.active), friends.active, time, dt, p, airborne, reduced);
+      followPet(pet(friends.active), friends.active, time, dt, p, airborne, reduced, guide);
   }
   function replay() {
     if (here?.game.phase !== 'idle') return;
@@ -154,6 +154,15 @@ export function expeditions(scene, paths, reduced) {
     return true;
   }
   return {
+    get companion() {
+      return friends.active;
+    },
+    petHit(x, y, project) {
+      const root = animals[friends.active]?.root;
+      if (!root?.visible) return false;
+      const pos = project(root.position, 0.67);
+      return pos.depth < 1 && Math.hypot(pos.x - x, pos.y - y) < 26;
+    },
     replay,
     tap,
     approach,

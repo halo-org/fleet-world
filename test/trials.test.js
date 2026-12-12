@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { frontiers, radius } from '../src/ranges.js';
 import { height } from '../src/valley.js';
 import { trial } from '../src/trials.js';
+import { nextTrail } from '../src/familiars.js';
 
 const [chimes, sky, reef, forge] = frontiers;
 
@@ -12,6 +13,32 @@ test('the sanctuaries have level approaches inside the world boundary', () => {
     assert.ok(Math.abs(height(x, z + 9) - elevation) < 0.001);
     assert.ok(Math.abs(height(x, z) - elevation) < 0.001);
   }
+});
+
+test('each companion starts with its specialty then visits the other live agents', () => {
+  const active = [
+    { id: 'a', inbox: 'busy' },
+    { id: 'b', state: 'idle', parent: { agent: 'a' } },
+    { id: 'c', inbox: 'pending' },
+    { id: 'd', stalled: true },
+  ];
+  const list = [
+    { id: 'e', inbox: 'settled' },
+    { id: 'f', state: 'ended', parent: { agent: 'a' } },
+    ...active,
+  ];
+  for (const [i, first] of ['d', 'b', 'c', 'a'].entries()) {
+    const seen = new Set();
+    let target = nextTrail(list, i);
+    assert.equal(target.id, first);
+    for (let j = 0; j < 4; j++) {
+      seen.add(target.id);
+      target = nextTrail(list, i, target.id);
+    }
+    assert.deepEqual(seen, new Set(['a', 'b', 'c', 'd']));
+    assert.equal(target.id, first);
+  }
+  assert.equal(nextTrail([], 1), undefined);
 });
 
 test('a wrong crystal repeats the same melody and a correct echo wins', () => {

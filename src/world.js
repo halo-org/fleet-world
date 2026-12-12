@@ -11,6 +11,7 @@ import { festivalArt } from './festival.js';
 import { grove, memoryTree } from './grove.js';
 import { radius, ranges, frontiers, blend } from './ranges.js';
 import { expeditions } from './expeditions.js';
+import { nextTrail } from './familiars.js';
 import { skyway } from './skyway.js';
 import { bells } from './bells.js';
 import { monuments } from './monuments.js';
@@ -47,6 +48,8 @@ export function world(canvas, radar, choose, visit) {
     mail = bells(scene, paths, reduced, choose);
   let helpingUntil = 0;
   function interact(name, filter) {
+    if (name === 'scout') return scout();
+    if (name === 'track') return track(filter);
     if (name === 'replay') return journey.replay();
     if (name === 'trial') return journey.press();
     if (name === 'call') {
@@ -209,7 +212,44 @@ export function world(canvas, radar, choose, visit) {
     stop.hidden = true;
   }
   stop.onclick = endFollow;
+  let roster = [],
+    trail;
+  function scout() {
+    if (journey.companion < 0 || overview || skyRay.onBoard || ritual || flight) return;
+    const found = nextTrail(roster, journey.companion, trail?.filter ?? following?.agent.id);
+    locate(null);
+    route = [];
+    trail = {
+      title: found ? 'Track · ' + title(found) : 'No active agents',
+      filter: found?.id,
+      action: 'track',
+      expires: t + (found ? 12 : 2.5),
+    };
+  }
+  function track(id) {
+    trail = null;
+    if (!id || !roster.some((a) => a.id === id)) return;
+    if (!actors.has(id)) team.sync(roster, id);
+    const guide = actors.get(id);
+    if (!guide) return;
+    const p = guide.root.position;
+    if (distance(player.root.position, p) > 12) {
+      fly({ x: p.x, z: p.z + 2.15 });
+      flight.tracking = true;
+      flight.adjustAt = t;
+    }
+    startFollowing(guide);
+  }
+  function startFollowing(m) {
+    following = m;
+    if (!flight?.tracking) target = m;
+    stop.hidden = false;
+    stop.querySelector('span').textContent = 'Following ' + title(m.agent);
+    route = [];
+    routeAt = 0;
+  }
   function locate(id) {
+    trail = null;
     if (skyRay.onBoard && id) land();
     if (following?.agent.id !== id) endFollow();
     target = mail.callers.get(id) || actors.get(id) || spirits.actors.get(id) || player;
@@ -265,6 +305,7 @@ export function world(canvas, radar, choose, visit) {
       return;
     }
     if (skyRay.onBoard) return land();
+    if (!flight && journey.petHit(x, y, project)) return scout();
     if (journey.tap(x, y, project)) return;
     if (festival.head && parade.current?.until > t) {
       const head = project(festival.head);
@@ -320,6 +361,7 @@ export function world(canvas, radar, choose, visit) {
         z = p.z;
       }
     }
+    trail = null;
     endFollow();
     route = [{ x, z }];
     target = player;
@@ -372,6 +414,8 @@ export function world(canvas, radar, choose, visit) {
       }
       near = journey.approach(p, t) ?? near;
       if (player.job?.duet.start != null) near = player.job.peer;
+      if (trail && t >= trail.expires) trail = null;
+      if (trail) near = trail;
     } else if (exploring && !spirits.near && spirits.actors.has(target.agent?.id)) {
       near = { title: 'Glide to Echo Grove', action: 'join', filter: target.agent.id };
     }
@@ -382,10 +426,17 @@ export function world(canvas, radar, choose, visit) {
     if (flight) {
       const f = flight,
         u = (f.progress = Math.min(1, f.progress + (reduced ? 1 : dt / f.duration)));
+      if (f.tracking && following && t >= f.adjustAt && u < 0.94) {
+        const q = following.root.position;
+        const goal = paths.landing({ x: q.x, z: q.z + 2 });
+        f.goal.set(goal.x, elevation(goal.x, goal.z), goal.z);
+        f.adjustAt = t + 0.42;
+      }
       p.lerpVectors(f.from, f.goal, u * u * (3 - 2 * u));
       p.y = Math.max(elevation(p.x, p.z), p.y) + f.lift * Math.sin(Math.PI * u);
       wing.rotation.z = 0.19 * Math.sin(Math.PI * 2 * u);
       if (u >= 1) {
+        if (f.tracking && following) target = following;
         flight = null;
         p.y = 0;
         player.root.rotation.y = 0;
@@ -536,7 +587,7 @@ export function world(canvas, radar, choose, visit) {
       !ritual &&
       !route.length &&
       t >= helpingUntil;
-    team.update(t, dt, following ? [] : route, dark, available, orbit.yaw);
+    team.update(t, dt, following ? [] : route, dark, available && !trail, orbit.yaw, trail?.filter);
     spirits.update(t, dt, player.root.position);
     mail.update(reduced ? 0 : t, dt, player.root.position, overview);
     if (!flight && !skyRay.onBoard && inGrove !== spirits.near) {
@@ -569,8 +620,9 @@ export function world(canvas, radar, choose, visit) {
       focus,
       project,
       overview,
-      ritual || target !== player,
+      ritual || (target !== player && !following),
       !!flight || skyRay.onBoard,
+      flight?.tracking ? following?.root.position : null,
     );
     festival.update(parade.current, t, dt, overview || ritual || !!flight || skyRay.onBoard, focus);
     garden.draw(time, focus, overview || ritual);
@@ -580,11 +632,17 @@ export function world(canvas, radar, choose, visit) {
   requestAnimationFrame(frame);
   return {
     sync(list, records, priority) {
+      roster = list;
+      if (trail?.filter) {
+        const agent = list.find((a) => a.id === trail.filter);
+        if (agent) trail.title = 'Track · ' + title(agent);
+        else trail = null;
+      }
       spirits.depart(records);
       team.sync(list, priority ?? following?.agent.id);
       chart.sync(list);
       mail.sync(list);
-      if (!target.root.parent) {
+      if (!target.root.parent || (following && !following.root.parent)) {
         const echo = spirits.actors.get(target.agent?.id);
         endFollow();
         target = echo || player;
@@ -604,13 +662,8 @@ export function world(canvas, radar, choose, visit) {
       if (skyRay.onBoard) land();
       if (following?.agent.id === id) return endFollow();
       locate(id);
-      following = actors.get(id);
-      if (!following) return;
-      target = following;
-      stop.hidden = false;
-      stop.querySelector('span').textContent = 'Following ' + title(following.agent);
-      route = [];
-      routeAt = 0;
+      const actor = actors.get(id);
+      if (actor) startFollowing(actor);
     },
     summon: team.emerge,
     showMemories: spirits.sync,

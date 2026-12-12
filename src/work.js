@@ -90,8 +90,28 @@ export function magic(scene) {
     gems.setMatrixAt(i, matrix);
     gems.setColorAt(i, color.set(c));
   }
-  return (actors, t, route, from, plots) => {
+  return (actors, t, route, from, plots, scout) => {
     gems.count = 0;
+    if (scout) {
+      const p = scout.root.position;
+      const dx = p.x - from.x,
+        dz = p.z - from.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.6)
+        for (let i = 0; i < 18; i++) {
+          const f = (t * 0.45 + i / 18) % 1;
+          const u = f * Math.min(1, 11 / d),
+            x = from.x + dx * u,
+            z = from.z + dz * u;
+          spark(
+            x,
+            height(x, z) + 0.29 + Math.sin(f * Math.PI) * 0.43,
+            z,
+            i % 3 === 0 ? 0.14 : 0.078,
+            colors[scout.state],
+          );
+        }
+    }
     for (const site of plots) showProject(site, t, spark);
     for (const m of actors.values()) {
       const { x, z } = m.root.position,

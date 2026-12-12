@@ -209,6 +209,10 @@ function guide() {
       'Open Map → World and explore the four corners. Echo the notes at Chimes. Catch three gusts in Skyloom’s hoop. Wait for ripples and reel in at Tideglass. In Emberfall each hearth flips its neighbors too. Befriend a guardian to take it traveling. Return to its home to call it again.',
     ],
     [
+      'Tracking',
+      'Tap your companion or press P to pick up a trail. Tap again to cycle, then choose Track to follow. Foxes seek stalled agents first, hares seek couriers, drakes seek ready agents and cubs seek working agents.',
+    ],
+    [
       'Wind bells',
       'Follow the flocks out of the valley. Ring a highland bell to call down messenger birds. Tap a bird to talk to its agent. Ring again for the next flock.',
     ],
