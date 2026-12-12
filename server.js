@@ -55,6 +55,9 @@ function proxy(req, res, base, url) {
     for (const key of [
       'content-type',
       'content-length',
+      'content-security-policy',
+      'content-disposition',
+      'cross-origin-resource-policy',
       'read-revision',
       'upload-length',
       'upload-offset',
@@ -86,6 +89,8 @@ export function serve(address = 'http://127.0.0.1:1337') {
     );
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (req.method === 'GET' && /^\/api\/blobs\/\d+$/.test(url.pathname))
+        return proxy(req, res, base, url);
       if (/^\/api\/(agents|roles|session)(\/|$)/.test(url.pathname))
         return proxy(req, res, base, url);
       if (!['GET', 'HEAD'].includes(req.method)) return failure(res, 405, 'Method not allowed');

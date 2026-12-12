@@ -29,8 +29,16 @@ export class Thread {
           key = kind + id;
         if (compare(revision, this.revisions.get(key) || 0) < 0) continue;
         this.revisions.set(key, revision);
-        if (kind === 'events' ? row.status !== 'deleted' : row.status === 'pending')
-          this[kind].set(id, row);
+        if (kind === 'events' && row.status !== 'deleted') {
+          const type = row.payload.type;
+          if (type === 'input') this.events.set(id, row);
+          else if (['model_response', 'compaction', 'turn_end'].includes(type))
+            this.events.set(id, {
+              cursor: id,
+              payload: { type, output: message(row.payload)?.content ?? [] },
+            });
+          else this.events.delete(id);
+        } else if (row.status === 'pending') this[kind].set(id, row);
         else this[kind].delete(id);
       }
     }
@@ -57,16 +65,13 @@ export class Thread {
       if (type === 'preview_block') {
         const b = JSON.parse(text);
         this.block = b.index;
-        if (b.type) {
+        if (b.type === 'text') {
           this.preview.output = this.preview.output.filter((v) => v.index !== b.index);
           this.preview.output.push({ ...b, text: '', input: '', content: '' });
         }
       } else if (type === 'preview_text') {
         const b = this.preview.output.find((v) => v.index === this.block);
-        if (b)
-          b[
-            b.type === 'tool_call' ? 'input' : b.type === 'provider_tool_call' ? 'content' : 'text'
-          ] += text;
+        if (b?.type === 'text') b.text += text;
       }
     }
   }
@@ -77,6 +82,19 @@ export class Thread {
     return [...this.messages.values()].sort((a, b) => compare(a.position, b.position));
   }
 }
+export function message(payload) {
+  if (payload?.type === 'input')
+    return {
+      author: payload.origin?.type === 'tool_call' ? 'Background task' : 'You',
+      content: payload.content,
+    };
+  if (payload?.type === 'model_response') {
+    const content = payload.output.filter((b) => b.type === 'text' && b.text?.trim());
+    if (content.length) return { content };
+  }
+  return null;
+}
+
 export function history(id, signal, cursor) {
   return request(
     `/agents/${id}/events?direction=backward&limit=80${cursor ? '&from=' + cursor : ''}`,

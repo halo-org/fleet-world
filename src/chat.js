@@ -1,8 +1,8 @@
 import './chat.css';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { node, button, detail, row } from './ui.js';
-import { Thread, observe, history } from './thread.js';
+import { node, button, row } from './ui.js';
+import { Thread, observe, history, message } from './thread.js';
 import { id, write, state, title } from './fleet.js';
 
 function markdown(text) {
@@ -48,18 +48,16 @@ function blocks(list, role) {
   const content = node('div');
   for (const b of list) {
     if (b.type === 'text' && b.text) content.append(markdown(b.text));
-    else if (b.type !== 'text') content.append(detail(b.tool || b.type, b));
+    else if (b.type === 'image' && /^\d+$/.test(b.blob_id)) {
+      const img = node('img');
+      img.alt = 'Message attachment';
+      img.loading = 'lazy';
+      img.src = '/api/blobs/' + b.blob_id;
+      content.append(img);
+    }
   }
   if (content.childNodes.length) content.prepend(node('small', role));
   return content;
-}
-function eventView({ payload: p }, role) {
-  if (p.type === 'input')
-    return blocks(p.content, p.origin?.type === 'tool_call' ? 'Background task' : 'You');
-  if (p.type === 'model_response') return blocks(p.output, role);
-  if (p.type === 'turn_end')
-    return p.reason === 'completed' ? node('div') : node('small', p.reason);
-  return detail(p.type.replaceAll('_', ' ') + (p.output?.is_error ? ' · error' : ''), p);
 }
 const demos = new Map();
 function sandbox(a) {
@@ -89,8 +87,7 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
   const older = button('Earlier events', load),
     events = node('div', null, 'history'),
     pane = node('div', null, 'conversation'),
-    preview = node('div'),
-    activity = node('div'),
+    preview = node('article', null, 'streaming'),
     pending = node('div'),
     connection = node('small'),
     composer = node('form'),
@@ -191,8 +188,12 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
     e.preventDefault();
     submit('steer');
   };
+  for (const b of [send, queue])
+    b.onpointerdown = (e) => {
+      if (document.activeElement === text) e.preventDefault();
+    };
   composer.append(text, row(queue, send));
-  pane.append(older, events, preview, activity, pending);
+  pane.append(older, events, preview, pending);
   older.hidden = true;
   section.classList.add('chat');
   section.append(connection, pane, status);
@@ -220,9 +221,12 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
       older.hidden = !log.older;
       let next = events.firstChild;
       for (const event of log.ordered()) {
+        const entry = message(event.payload);
+        if (!entry) continue;
         let el = cached.get(event.cursor);
         if (!el || el.data !== event) {
-          el = eventView(event, a.role);
+          el = blocks(entry.content, entry.author || a.role);
+          if (entry.author) el.className = 'outgoing';
           el.data = event;
           cached.set(event.cursor, el);
         }
@@ -234,11 +238,7 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
         next = next.nextSibling;
         old.remove();
       }
-      activity.replaceChildren(
-        ...[...log.tool_calls.values()].map((tool) =>
-          detail(`${tool.is_async ? 'Background' : 'Running'} · ${tool.tool || tool.id}`, tool),
-        ),
-      );
+      for (const cursor of cached.keys()) if (!log.events.has(cursor)) cached.delete(cursor);
       pending.replaceChildren(
         ...log.queue().map((msg) => {
           const line = node('div', null, 'queued'),
@@ -262,17 +262,19 @@ export function chat({ a, section, signal, warn, demo, game, fleet }) {
       );
       controls();
     }
-    preview.replaceChildren();
-    if (log.preview?.status === 'streaming') preview.append(blocks(log.preview.output, a.role));
+    const live =
+      log.preview?.output
+        ?.filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .join('\n\n') || '';
+    if (preview.textContent !== live) preview.textContent = live;
     status.textContent = log.activity.interrupt_pending
       ? 'Interrupting…'
-      : log.preview?.status === 'compacting'
-        ? 'Compacting…'
+      : log.activity.stalled
+        ? 'Stalled'
         : log.activity.turn === 'active'
           ? 'Working…'
-          : log.tool_calls.size
-            ? 'Tools running'
-            : '';
+          : '';
     if (bottom) pane.scrollTop = pane.scrollHeight;
     first = false;
   }

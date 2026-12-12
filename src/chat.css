@@ -1,3 +1,21 @@
+.conversation .outgoing {
+  margin: 14px 0 14px 12%;
+  background: #234664;
+  border-radius: 16px 16px 3px 16px;
+  padding: 10px 14px;
+}
+.conversation .outgoing small {
+  margin: 0 0 3px;
+  color: #92e7de;
+}
+.conversation .streaming {
+  white-space: pre-wrap;
+}
+.streaming:not(:empty):after {
+  content: '✦';
+  color: var(--sea);
+  margin-left: 4px;
+}
 section.chat {
   gap: 8px;
   height: min(710px, calc(100dvh - 132px));

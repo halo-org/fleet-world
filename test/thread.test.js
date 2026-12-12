@@ -1,6 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Thread } from '../src/thread.js';
+import { Thread, message } from '../src/thread.js';
+test('chat shows messages without exposing tools or reasoning', () => {
+  const text = { type: 'text', text: 'Done' };
+  const tools = [
+    { type: 'reasoning', text: 'secret' },
+    { type: 'tool_call', input: 'private' },
+  ];
+  assert.equal(message({ type: 'tool_result' }), null);
+  assert.equal(message({ type: 'model_response', output: tools }), null);
+  assert.deepEqual(message({ type: 'model_response', output: [...tools, text] }), {
+    content: [text],
+  });
+});
+import { dispatch } from '../src/summon.js';
+test('summons use role defaults and keep the complete first message', () => {
+  const text = 'x'.repeat(99) + '✨ last line\nnext line';
+  const { body } = dispatch('guide', text);
+  assert.equal(body.title, 'x'.repeat(99) + '✨');
+  assert.equal(body.message.content[0].text, text);
+  assert.equal(body.role, 'guide');
+  assert.equal(body.parameters, undefined);
+  assert.throws(() => dispatch('guide', '   '));
+});
 
 test('a new queue snapshot and consumed messages survive replay', () => {
   const log = new Thread(),
