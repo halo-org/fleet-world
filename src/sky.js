@@ -34,7 +34,7 @@ export function atmosphere(scene, small) {
     });
   }
   const sea = new T.Mesh(
-    new T.PlaneGeometry(400, 400),
+    new T.PlaneGeometry(2200, 2200),
     paint(`
   vec2 uv=p.xz;
   float d=16.+abs(length(uv)-20.9-1.65*sin(uv.x*.24)*sin(uv.y*.27));
@@ -45,7 +45,9 @@ export function atmosphere(scene, small) {
   c+=.14*swell+.05*streak;
   c+=.8*(1.-smoothstep(.03,.17,abs(rim-16.45)))+.26*(1.-smoothstep(.04,.14,abs(rim-17.2)));
   c+=smoothstep(.8,.91,streak)*smoothstep(.45,.73,swell);
-  c=mix(c,vec3(.67,.92,1.),smoothstep(24.,73.,distance(p,cameraPosition))*smoothstep(14.,44.,d));
+  c=mix(c,vec3(.67,.92,1.),smoothstep(39.,105.,distance(p,cameraPosition))*(1.-step(160.,cameraPosition.y))*smoothstep(14.,44.,d));
+  float chart=smoothstep(120.,180.,cameraPosition.y);
+  c=mix(c,vec3(.035,.21,.32)+swell*.04,chart*smoothstep(163.,221.,length(uv)));
   gl_FragColor=vec4(c*mix(vec3(1.),vec3(.055,.10,.25),night),1.);
  `),
   );
@@ -57,11 +59,14 @@ export function atmosphere(scene, small) {
     paint(
       `
   vec3 v=normalize(p-cameraPosition);
-  vec3 c=mix(vec3(.67,.92,1.),vec3(.055,.48,.96),smoothstep(.0,.48,v.y));
-  vec2 uv=v.xz/max(.03,v.y+.035);
-  float clouds=n(uv*.8+t*.045)*.65+n(uv*2.)*.35;
-  c=mix(c,vec3(1.,.97,.89),smoothstep(.57,.70,clouds)*smoothstep(.01,.15,v.y));
-  c=mix(c,c*vec3(.055,.10,.25)+step(.997,hash(floor(v.xy*200.))),night);
+  vec3 c=mix(vec3(.98,.81,.63),vec3(.08,.46,.97),smoothstep(-.08,.50,v.y));
+  vec2 uv=v.xz/max(.045,v.y+.08);
+  float clouds=n(uv*1.2+t*.036)*.55+n(uv*2.3)*.33+n(uv*5.)*.12;
+  c=mix(c,vec3(1.,.97,.91),smoothstep(.52,.66,clouds)*smoothstep(.01,.16,v.y));
+  float sun=distance(v,normalize(vec3(-.46,.21,-.87)));
+  vec3 dusk=vec3(.012,.021,.09)+.19*c+vec3(.08,.44,.38)*smoothstep(.42,.72,n(vec2(v.x*5.+t*.07,v.z*3.)))*smoothstep(.025,.28,v.y);
+  dusk+=step(.997,hash(floor(v.xy*200.)))*smoothstep(.02,.12,v.y);
+  c=mix(c,dusk,night)+vec3(1.,.84,.58)*(.18*exp(-sun*5.)+1.-smoothstep(.046,.051,sun));
   gl_FragColor=vec4(c,1.);
  `,
       T.BackSide,
@@ -74,7 +79,9 @@ export function atmosphere(scene, small) {
   const rimLight = new T.DirectionalLight('#fff2b9', 1.23);
   rimLight.position.set(8, 6, -14);
   scene.add(rimLight);
-  scene.add(light, ambient);
+  scene.add(light, light.target, ambient);
+  const offset = light.position.clone();
+  const shadowCenter = new T.Vector3();
   light.castShadow = true;
   Object.assign(light.shadow.camera, {
     left: -21,
@@ -125,7 +132,15 @@ export function atmosphere(scene, small) {
   );
   return {
     portal,
-    update(time, dark) {
+    update(time, dark, camera, focus, renderer, flight) {
+      sky.visible = camera.position.y < 150;
+      sky.position.copy(camera.position);
+      if (!flight && focus.distanceToSquared(shadowCenter) > 225) {
+        shadowCenter.copy(focus);
+        light.target.position.copy(focus);
+        light.position.copy(focus).add(offset);
+        renderer.shadowMap.needsUpdate = true;
+      }
       uniforms.t.value = time;
       if (uniforms.night.value === +dark) return;
       uniforms.night.value = +dark;

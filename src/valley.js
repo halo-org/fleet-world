@@ -3,10 +3,8 @@ import { grove } from './grove.js';
 import { Sculpt, random } from './sculpt.js';
 
 const { sin, cos, hypot, abs, min, max } = Math;
-const blend = (x, from, to) => {
-  const v = min(1, max(0, (x - from) / (to - from)));
-  return v * v * (3 - 2 * v);
-};
+import { blend, ridge, radius } from './ranges.js';
+import { highlands, tint } from './highlands.js';
 function clearing(x, z) {
   const a = abs(x),
     b = abs(z);
@@ -22,6 +20,11 @@ function channel(x, z) {
 }
 // Keep the work floors level. Beyond them the paths open out into rolling meadows.
 export function height(x, z) {
+  const f = blend(max(abs(x), abs(z)), 53, 60);
+  if (f === 1) return ridge(x, z);
+  return innerHeight(x, z) * (1 - f) + (f ? ridge(x, z) * f : 0);
+}
+function innerHeight(x, z) {
   const d = clearing(x, z);
   if (d <= 0) return 0;
   const trail = min(abs(x), abs(z));
@@ -37,6 +40,22 @@ export function height(x, z) {
       (1 - blend(creek, 6, 2)) -
     0.56 * blend(creek, 3, 1.3)
   );
+}
+export function groundHit(ray, point) {
+  for (let d = 0.5; d <= 105; d += 0.5) {
+    ray.at(d, point);
+    if (point.y > height(point.x, point.z)) continue;
+    let near = d - 0.5,
+      far = d;
+    for (let i = 0; i < 5; i++) {
+      const mid = (near + far) / 2;
+      ray.at(mid, point);
+      if (point.y > height(point.x, point.z)) near = mid;
+      else far = mid;
+    }
+    return true;
+  }
+  return false;
 }
 export function valley(scene, paths, small) {
   const r = random(6214),
@@ -73,7 +92,9 @@ export function valley(scene, paths, small) {
         z = attr.getZ(i),
         trail = min(abs(x), abs(z)),
         river = channel(x, z);
-      const y = height(x, z) - 0.039 - (trail < 2 && river < 5 && river > 0 ? 0.65 : 0);
+      let y = height(x, z) - 0.039 - (trail < 2 && river < 5 && river > 0 ? 0.65 : 0);
+      if (abs(x) === 60 && z % 2) y = (height(x, z - 1) + height(x, z + 1)) / 2 - 0.065;
+      if (abs(z) === 60 && x % 2) y = (height(x - 1, z) + height(x + 1, z)) / 2 - 0.065;
       attr.setY(i, y);
       const n = 0.42 + 0.16 * sin(x * 0.26) * sin(z * 0.39) + 0.09 * sin(x + z) + 0.14 * r();
       color
@@ -90,6 +111,8 @@ export function valley(scene, paths, small) {
         ),
       );
       color.lerp(spring, blend(hypot(x - grove.x, z - grove.z), 8, 3) * 0.72);
+      if (max(abs(x), abs(z)) > 53)
+        color.lerp(tint(new T.Color(), x, y, z), blend(max(abs(x), abs(z)), 53, 60));
       colors.push(color.r, color.g, color.b);
     }
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
@@ -183,14 +206,15 @@ export function valley(scene, paths, small) {
     patches.push({ x: x0, z: z0, trees, blades });
   }
   for (let x = -48; x <= 48; x += 24) for (let z = -48; z <= 48; z += 24) patch(x, z);
+  const outer = highlands(scene, paths, height, small);
   const peaks = new Sculpt();
   for (let j = 0; j < 78; j++) {
     const a = 2.4 * j,
-      k = 75 + r() * 18,
+      k = radius + 26 + r() * 28,
       x = k * sin(a),
       z = k * cos(a),
-      h = 9 + r() * 19,
-      w = 9 + r() * 9;
+      h = 14 + r() * 32,
+      w = 14 + r() * 14;
     peaks.drum('#608da1', x, h * 0.44 - 2, z, w, h, 1.3, 9, 0, a);
     peaks.drum('#e3fcff', x, h * 0.79 - 2, z, w * 0.306 + 1.2, h * 0.33, 1.35, 9, 0, a);
     peaks.orb('#397e74', x * 0.94, 0, z * 0.94, w * 0.85, h * 0.33, w * 0.85, 0, 1);
@@ -198,6 +222,7 @@ export function valley(scene, paths, small) {
   const ridges = peaks.mesh(scene);
   ridges.castShadow = false;
   return (t, p, dark, map) => {
+    outer(p, map);
     time.value = t;
     night.value = +dark;
     for (const o of patches) {

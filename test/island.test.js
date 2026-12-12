@@ -5,6 +5,21 @@ import http from 'node:http';
 import { Fleet } from '../src/fleet.js';
 import { pastAssignments } from '../src/assignments.js';
 import { Paths } from '../src/navigation.js';
+import { radius, ranges } from '../src/ranges.js';
+import { height, groundHit } from '../src/valley.js';
+import { Ray, Vector3 } from 'three';
+test('a tap on a high pass meets the hillside before the valley floor', () => {
+  const ray = new Ray(new Vector3(0, 24, -113), new Vector3(0, -1, -1).normalize()),
+    p = new Vector3();
+  assert.ok(groundHit(ray, p));
+  assert.ok(Math.abs(p.z + 122) < 0.04);
+});
+test('a glider aimed at a large building lands outside it', () => {
+  const paths = new Paths();
+  paths.block(5, 115, 9);
+  const p = paths.landing({ x: 5, z: 115 });
+  assert.ok(paths.walkable(p.x, p.z));
+});
 
 test('older assignments stay scoped to their lead and page backward by position', () => {
   assert.equal(
@@ -26,8 +41,19 @@ test('tap routes bend around the guild hall and stop at shore', () => {
     assert.ok(paths.clear(p, q));
     p = q;
   }
-  const end = paths.route(start, { x: 80, z: 80 }).at(-1);
-  assert.ok(Math.hypot(end.x, end.z) <= 56 && end.x > 36 && end.z > 36);
+  const end = paths.route(start, { x: 180, z: 180 }).at(-1);
+  assert.ok(Math.hypot(end.x, end.z) <= radius && end.x > 110 && end.z > 110);
+});
+test('the outer country is continuous and routes cross the old boundary', () => {
+  const paths = new Paths();
+  for (const { x, z, elevation } of ranges) {
+    paths.block(x / 2, z / 2, 2);
+    const target = { x, z };
+    const route = paths.route({ x: 0, z: 0 }, target);
+    assert.deepEqual(route.at(-1), target);
+    assert.equal(height(x, z), elevation);
+    assert.ok(Math.abs(height(x, z) - height(x + 0.01, z)) < 0.04);
+  }
 });
 test('stale pages cannot replace a new state or resurrect a deleted family', () => {
   const fleet = new Fleet(),

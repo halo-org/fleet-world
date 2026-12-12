@@ -1,3 +1,5 @@
+import { radius, province } from './ranges.js';
+const diameter = 4 * radius + 8;
 export const realms = [
   { x: 0, z: 0, name: 'Hearthbay', color: '#8bc566', icon: '✦' },
   { x: -40, z: 0, name: 'Cinderworks', filter: 'busy', color: '#f49b63', icon: '⚒' },
@@ -6,6 +8,7 @@ export const realms = [
   { x: 0, z: 40, name: 'Moonwell', filter: 'snoozed', color: '#68d4cc', icon: '☾' },
 ];
 export function realmAt(p) {
+  if (Math.hypot(p.x, p.z) > 70) return province(p.x, p.z);
   return realms.find((r) => (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 256);
 }
 
@@ -21,18 +24,18 @@ const neighbors = [
 ];
 export class Paths {
   blocks = new Map();
-  grid = new Uint8Array(256 * 256);
+  grid = new Uint8Array(diameter ** 2);
   block(x, z, r) {
     for (let u = Math.floor((x - r) / 4); u <= Math.floor((x + r) / 4); u++)
       for (let v = Math.floor((z - r) / 4); v <= Math.floor((z + r) / 4); v++) {
-        const k = u * 64 + v;
+        const k = u * diameter + v;
         if (!this.blocks.has(k)) this.blocks.set(k, []);
         this.blocks.get(k).push({ x, z, r });
       }
   }
   walkable(x, z) {
-    if (x * x + z * z > 56 * 56) return false;
-    const bucket = this.blocks.get(Math.floor(x / 4) * 64 + Math.floor(z / 4));
+    if (x * x + z * z > radius ** 2) return false;
+    const bucket = this.blocks.get(Math.floor(x / 4) * diameter + Math.floor(z / 4));
     return !bucket?.some((b) => (x - b.x) ** 2 + (z - b.z) ** 2 < b.r * b.r);
   }
   clear(a, b) {
@@ -44,19 +47,22 @@ export class Paths {
   }
   // Clamp the destination on to land before searching. Solid scenery is static,
   // so a cached grid cell only pays for collision checks on its first visit.
-  route(start, end) {
-    if (this.clear(start, end)) return [end];
+  landing(end) {
     if (!this.walkable(end.x, end.z)) {
-      const scale = Math.min(1, 55.5 / Math.hypot(end.x, end.z));
+      const scale = Math.min(1, (radius - 0.5) / Math.hypot(end.x, end.z));
       for (let i = 0; i < 120; i++) {
-        const x = end.x * scale + Math.cos(i * 2.4) * i * 0.056,
-          z = end.z * scale + Math.sin(i * 2.4) * i * 0.056;
+        const x = end.x * scale + Math.cos(i * 2.4) * i * 0.1,
+          z = end.z * scale + Math.sin(i * 2.4) * i * 0.1;
         if (this.walkable(x, z)) {
-          end = { x, z };
-          break;
+          return { x, z };
         }
       }
     }
+    return end;
+  }
+  route(start, point) {
+    const end = this.landing(point);
+    if (this.clear(start, end)) return [end];
     const dist = (p) => Math.hypot(end.x - p.x, end.z - p.z),
       queue = [start],
       seen = new Set();
@@ -68,7 +74,7 @@ export class Paths {
       for (const [dx, dz] of neighbors) {
         const x = Math.round(p.x * 2) + dx,
           z = Math.round(p.z * 2) + dz,
-          key = (x + 128) * 256 + z + 128;
+          key = (x + diameter / 2) * diameter + z + diameter / 2;
         if (seen.has(key)) continue;
         seen.add(key);
         if (!this.grid[key]) this.grid[key] = this.walkable(x / 2, z / 2) ? 1 : 2;
